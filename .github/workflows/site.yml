@@ -1,0 +1,65 @@
+# main에 올리면 GitHub Pages로 배포한다. Actions 화면에서 직접 실행하면 인허가 데이터도 갱신한다.
+# 필요한 것: Settings → Pages → Source를 "GitHub Actions"로, Secrets에 DATA_GO_KR_KEY.
+# probe가 정상으로 끝난 것을 본 뒤에 schedule을 켤 것(아래 주석).
+name: 사이트 배포와 데이터 갱신
+on:
+  push:
+    branches: [main]
+  # schedule:
+  #   - cron: "23 20 * * *"   # 매일 05:23(한국 시각)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe=접속 확인만, refresh=기존 사업장 날짜, scan=날짜와 새 사업장"
+        type: choice
+        options: [probe, refresh, scan]
+        default: probe
+concurrency:
+  group: site
+jobs:
+  collect:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      MODE: ${{ inputs.mode || 'refresh' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 인허가 데이터 받기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          case "$MODE" in
+            probe)   python3 collectors/permits.py --probe ;;
+            refresh) python3 collectors/permits.py --refresh ;;
+            scan)    python3 collectors/permits.py --refresh --scan ;;
+          esac
+      - name: 바뀐 데이터 저장
+        if: env.MODE != 'probe'
+        run: |
+          git diff --quiet -- data && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "데이터 갱신" -- data
+          git push
+  deploy:
+    needs: collect
+    if: always() && (needs.collect.result == 'success' || needs.collect.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: mkdir _site && cp -r index.html app.js data _site/
+      - uses: actions/upload-pages-artifact@v3
+      - id: pages
+        uses: actions/deploy-pages@v4

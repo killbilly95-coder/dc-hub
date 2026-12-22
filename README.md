@@ -29,16 +29,20 @@ python3 -m http.server 8000
 ## 갱신 순서
 
 ```bash
-export DATA_GO_KR_KEY='공공데이터포털 인증키'
-python3 collectors/permits.py --since 20200101 --sido 41
+export DATA_GO_KR_KEY='공공데이터포털 일반 인증키'
+python3 collectors/permits.py --probe             # 접속 · 항목 이름 확인, 파일은 안 바꿈
+python3 collectors/permits.py --refresh           # 기존 사업장의 허가 · 착공 · 준공일
+python3 collectors/permits.py --refresh --scan    # 이미 사업장이 있는 법정동에서 새 사업장까지
 python3 collectors/news.py
 ```
 
-- `permits.py`에는 행정안전부 법정동코드 전체자료를 `seed/bjdong.csv`로 넣어 둬야 함.
-- 두 수집기 모두 이 환경에서는 대상 사이트 접속이 막혀 **실제로 돌려 보지 못함**.
-  `permits.py` 맨 위 TBD(요청주소 · 오퍼레이션 이름 · 응답 항목명)를 공공데이터포털 화면과 먼저 대조할 것.
+- GitHub에서는 Actions → "사이트 배포와 데이터 갱신" → Run workflow로 같은 일을 한다. 키는 저장소 Secrets의 `DATA_GO_KR_KEY`에만 둔다.
+- `permits.py`의 요청주소와 항목 이름은 공개 라이브러리 PublicDataReader와 대조했고, 로직은 가짜 응답으로 시험했다.
+  **실제 API 응답으로는 아직 확인하지 못했다.** `--probe`가 '정상'으로 끝나는지 먼저 볼 것.
+- 호출이 끝내 실패하면 파일을 바꾸지 않고 멈춘다.
+- `--scan`은 이미 사업장이 있는 법정동만 훑는다. 전국을 보려면 행정안전부 법정동코드 CSV를 `--bjdong`으로 준다.
 - 새로 잡힌 건은 좌표가 비어 지도에 안 뜸. 카카오 로컬 API(주소 → 좌표) 등으로 `lon`, `lat`을 채우면 됨(아직 없음).
-- 사람이 확인해 넣은 값(`capMw`, `capIt`, `capText`, `capSrc`)은 수집기가 덮어쓰지 않음.
+- 사람이 확인해 넣은 값(이름, 용량, 기사, 좌표)은 수집기가 덮어쓰지 않음.
 
 ## 계통 대기 지표 고치기
 
@@ -49,7 +53,7 @@ python3 collectors/news.py
 ## 준공 예정 물량
 
 인허가 대장에는 준공 예정일이 없다. 화면이 `sites.json`의 착공일에 공사 기간을 더해 준공 연도를 추정한다.
-공사 기간 기본값은 실제 준공 건의 중앙값(신축 약 28개월, 증축 · 대수선 약 5개월)이고, 화면의 슬라이더로 바꿀 수 있다.
+신축은 기본 28개월(실제 준공 23건 중앙값 27.1개월), 증축 · 대수선은 실제 중앙값 약 5개월을 쓰고, 화면의 슬라이더로 바꿀 수 있다.
 
 ## 아직 수집기가 없는 항목
 

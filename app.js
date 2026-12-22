@@ -36,7 +36,7 @@ function capLabel(s) {
 async function load() {
   const get = async p => { const r = await fetch(p); if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); };
   [S, M, G, R] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json')]);
-  $('upd').textContent = `기준 ${M.built}`;
+  const pu = String(M.permits.updated || ''); $('upd').textContent = `인허가 기준 ${pu.length === 8 ? `${pu.slice(0, 4)}-${pu.slice(4, 6)}-${pu.slice(6)}` : M.built}`;
   $('seedNote').textContent = `초기 데이터: ${M.seed.name}(${M.seed.date} 기준)을 이 사이트 형식으로 옮긴 것. 수집기를 돌리면 새 자료로 바뀝니다.`;
   renderHero(); renderMapBase(); renderTrend(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
 }
