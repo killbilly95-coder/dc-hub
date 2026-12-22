@@ -1,0 +1,3 @@
+__pycache__/
+seed/namepf_dash_*.json
+.env
