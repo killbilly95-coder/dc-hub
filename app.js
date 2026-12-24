@@ -16,7 +16,7 @@ function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; c
 function hideTip() { tip.style.display = 'none'; }
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 2200); }
 
-let S = [], M = null, G = null, R = null, AR = null, DP = null, MK = null;   // AR 주변 500m, DP 민원 보도, MK 전기 · 실거래가 · SMP
+let S = [], M = null, G = null, R = null, AR = null, DP = null, DU = null, MK = null;   // AR 주변 500m, DP 민원 보도, DU 발표된 준공 일정, MK 전기 · 실거래가 · SMP
 const st = Object.assign({stages: [...STAGES], sido: '전체', fav: false, q: '', sort: 'permit', dir: -1}, store.get('filters', {}));
 st.q = st.q || '';
 let stars = new Set(store.get('stars', []));
@@ -42,7 +42,7 @@ async function load() {
   // 아래 파일은 없어도 나머지 화면은 그대로
   get('data/reports.json').then(renderReports).catch(() => {});
   get('data/market.json').then(d => { MK = d; renderMarket(); }).catch(() => {});
-  await Promise.all([get('data/around.json').then(d => { AR = d; }, () => {}), get('data/disputes.json').then(d => { DP = d; }, () => {})]);
+  await Promise.all([get('data/around.json').then(d => { AR = d; }, () => {}), get('data/disputes.json').then(d => { DP = d; }, () => {}), get('data/due.json').then(d => { DU = d; }, () => {})]);
   S.forEach(s => { const a = AR?.site[s.addr]; delete s._r; if (a?.geo === 'lot') { s.lon = a.lon; s.lat = a.lat; s.geo = 'lot'; } });
   renderList(); drawMap(); renderRiskNote(); siteReady();
 }
@@ -183,16 +183,29 @@ function mwRows(rows) {
   xs.forEach(s => { if (s.capMw == null) return; const k = s.addr + '|' + s.capMw; if (!seen.has(k)) { seen.add(k); use.push(s); } });
   return {use, miss: xs.filter(s => s.capMw == null).length, same: xs.filter(s => s.capMw != null).length - use.length};
 }
+// 준공 예상일: 발표된 일정이 있으면 그 날짜, 없으면 착공일 + 공사 기간. 착공 전이고 발표도 없으면 null
+function dueOf(s) {
+  if (s.stage === '준공') return null;
+  const a = DU?.site[s.addr]; if (a && s.kind !== '대수선') return {end: new Date(a.d), lab: a.l, src: a.s, u: a.u};
+  return s.start ? {end: addM(s.start, s.kind === '신축' ? +$('pipeDur').value : pipeStats().ot)} : null;
+}
+const FY = 2030;   // 추이 그래프에 준공 예상을 그리는 마지막 해
 function trendData() {
   const rows = S.filter(s => trendRg === '전국' || s.region === trendRg);
-  const y1 = +today.slice(0, 4), years = []; for (let y = 2020; y <= y1; y++) years.push(String(y));
+  const y1 = +today.slice(0, 4), years = []; for (let y = 2020; y <= Math.max(y1, FY); y++) years.push(String(y));
   if (trendMode === 'mw') { const f = mwRows(rows); rows.length = 0; rows.push(...f.use); }
   const v = s => trendMode === 'cnt' ? 1 : trendMode === 'mw' ? s.capMw : (s.area || 0) / 10000;
-  return years.map(y => {
-    const o = {y, p: 0, s: 0, d: 0};
+  const now = new Date(today), ex = {late: [], none: [], after: []}, F = {};
+  rows.filter(s => s.stage !== '준공' && s.kind !== '대수선').forEach(s => {
+    const e = dueOf(s); if (!e) return ex.none.push(s); if (e.end < now) return ex.late.push(s);
+    const y = e.end.getFullYear(); if (y > FY) return ex.after.push(s); (F[y] = F[y] || []).push([s, e]);
+  });
+  const D = years.map(y => {
+    const f = F[y] || [], o = {y, p: 0, s: 0, d: 0, fs: f, f: f.reduce((t, [s]) => t + v(s), 0), fut: +y > y1};
     rows.forEach(s => { if (s.permit?.startsWith(y)) o.p += v(s); if (s.start?.startsWith(y)) o.s += v(s); if (s.done?.startsWith(y)) o.d += v(s); });
     return o;
   });
+  return Object.assign(D, {ex, v});
 }
 function step(m) { const r = (m || 1) / 5, p = 10 ** Math.floor(Math.log10(r)), n = r / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
 function nice(m) { const k = step(m); return Math.ceil((m || 1) / k) * k; }
@@ -200,26 +213,35 @@ const ticks = m => { const k = step(m), a = []; for (let v = 0; v <= nice(m) + 1
 function renderTrend() {
   const svg = $('trendC'), W = svg.clientWidth || 600, H = innerWidth < 601 ? 300 : innerWidth > 1000 ? 340 : 430, L = 40, B = 26, T = 22;
   svg.setAttribute('height', H);
-  const D = trendData(), max = nice(Math.max(...D.flatMap(d => [d.p, d.s, d.d])));
-  const gw = (W - L) / D.length, bw = Math.max(4, Math.min(22, (gw - 14) / 3));
+  const D = trendData(), max = nice(Math.max(...D.flatMap(d => [d.p, d.s, d.d + d.f])));
+  const gw = (W - L) / D.length, slim = gw < 40, bw = Math.max(5, Math.min(22, (gw - (slim ? 8 : 14)) / 3));
   const Y = v => T + (H - T - B) * (1 - v / max);
   const unit = {cnt: '건', mw: 'MW', area: '만㎡'}[trendMode], dg0 = trendMode === 'area' ? 1 : 0;
   const mr = trendMode === 'mw' ? mwRows(S.filter(s => trendRg === '전국' || s.region === trendRg)) : null;
   $('mwN').hidden = !mr; if (mr) $('mwN').textContent = `수전용량이 확인된 ${mr.use.length + mr.same}건만 더한 값입니다(같은 단지 중복 ${mr.same}건은 한 번만). 미확인 ${mr.miss}건이 빠져 실제보다 작습니다. 수전 · IT 구분 없이 보도된 값도 들어 있습니다.`;
+  const X = D.ex, all = D.reduce((t, d) => t + d.fs.length, 0), an = D.reduce((t, d) => t + d.fs.filter(q => q[1].lab).length, 0);
+  $('dueN').textContent = `준공 예상은 ${all}건입니다. ${an}건은 발표된 일정, 나머지는 착공일 + ${$('pipeDur').value}개월로 추정했습니다. 착공 전이라 시점을 알 수 없는 ${X.none.length}건과 추정 준공일이 지난 ${X.late.length}건은 뺐습니다.${trendMode === 'mw' ? ' 수전용량이 확인된 곳만 셉니다.' : ''}`;
   let h = '';
   for (const v of ticks(max)) { const y = Y(v); h += `<line class="ax" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${fmt(v, dg0 === 0 || v === 0 || v >= 10 ? 0 : 1)}</text>`; }
   D.forEach((d, i) => {
-    const x0 = L + gw * i + (gw - bw * 3 - 4) / 2;
+    const x0 = L + gw * i + (gw - bw * 3 - 4) / 2, r = Math.min(4, bw / 2 - .5);
+    const bar = (c, x, w, y, y2) => { const q = Math.min(r, y2 - y); return `<path class="${c}" d="M${x},${y2}V${y + q}q0,-${q} ${q},-${q}h${w - 2 * q}q${q},0 ${q},${q}V${y2}Z"/>`; };
+    if (d.fut && !D[i - 1].fut) h += `<rect class="fz" x="${L + gw * i}" y="${T}" width="${W - L - gw * i}" height="${H - T - B}"/><text x="${W - 6}" y="${T + 14}" text-anchor="end">준공 예상</text>`;
     [['p', 'b1'], ['s', 'b2'], ['d', 'b3']].forEach(([k, c], j) => {
       const v = d[k], y = Y(v), hh = Math.max(0, H - B - y);
-      if (hh > 0) h += `<path class="${c}" d="M${x0 + j * (bw + 2)},${H - B}V${y + Math.min(4, hh)}q0,-4 4,-4h${bw - 8}q4,0 4,4V${H - B}Z"/>`;
+      if (hh > 0) h += bar(c, x0 + j * (bw + 2), bw, y, H - B);
     });
-    h += `<text x="${L + gw * i + gw / 2}" y="${H - 6}" text-anchor="middle">${d.y}${d.y === today.slice(0, 4) ? '*' : ''}</text>`;
+    if (d.f > 0) { const w = d.fut ? Math.min(44, gw - (slim ? 8 : 18)) : bw; h += bar('bf', d.fut ? L + gw * i + (gw - w) / 2 : x0 + 2 * (bw + 2), w, Y(d.d + d.f), Y(d.d)); }
+    if (d.fut && d.f > 0) h += `<text class="fv" x="${L + gw * i + gw / 2}" y="${Y(d.f) - 6}" text-anchor="middle">${fmt(d.f, dg0)}</text>`;
+    h += `<text x="${L + gw * i + gw / 2}" y="${H - 6}" text-anchor="middle">${slim ? '’' + d.y.slice(2) : d.y}${d.y === today.slice(0, 4) ? '*' : ''}</text>`;
     h += `<rect class="hit" x="${L + gw * i}" y="${T}" width="${gw}" height="${H - T - B}" data-i="${i}"/>`;
   });
   h += `<text x="${L - 6}" y="${T - 10}" text-anchor="end" style="font-size:12px">${unit}</text>`;
-  svg.innerHTML = h;
-  svg.onpointermove = e => { const i = e.target.dataset.i; if (i == null) return hideTip(); const d = D[i], dg = dg0; showTip(e, `<b>${d.y}년${d.y === today.slice(0, 4) ? ' (오늘까지)' : ''}</b><br>허가 ${fmt(d.p, dg)}${unit}<br>착공 ${fmt(d.s, dg)}${unit}<br>준공 ${fmt(d.d, dg)}${unit}`); };
+  svg.innerHTML = `<defs><pattern id="hf" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="hf0"/><rect width="2.6" height="6" class="hf1"/></pattern></defs>` + h;
+  svg.onpointermove = e => { const i = e.target.dataset.i; if (i == null) return hideTip(); const d = D[i], dg = dg0;
+    const fl = d.fs.slice().sort((a, b) => D.v(b[0]) - D.v(a[0])), ft = d.f || fl.length ? `준공 예상 ${fmt(d.f, dg)}${unit} · ${fl.length}건<br>${fl.slice(0, 7).map(([s, q]) => `<span class="small">${esc(s.name.length > 18 ? s.name.slice(0, 18) + '…' : s.name)} ${q.lab ? '발표 ' + esc(q.lab) : '추정'}</span>`).join('<br>')}${fl.length > 7 ? `<br><span class="small">외 ${fl.length - 7}건</span>` : ''}` : '';
+    if (d.fut) return showTip(e, `<b>${d.y}년</b><br>${ft || '준공 예상 없음'}`);
+    showTip(e, `<b>${d.y}년${d.y === today.slice(0, 4) ? ' (오늘까지)' : ''}</b><br>허가 ${fmt(d.p, dg)}${unit}<br>착공 ${fmt(d.s, dg)}${unit}<br>준공 ${fmt(d.d, dg)}${unit}${ft ? '<br>남은 기간 ' + ft : ''}`); };
   svg.onpointerleave = hideTip;
 }
 [['mArea', 'area'], ['mCnt', 'cnt'], ['mMw', 'mw']].forEach(([k, m], i, xs) => { $(k).onclick = () => { trendMode = m; press($(k), xs.filter(x => x[0] !== k).map(x => $(x[0]))); renderTrend(); }; });
@@ -402,9 +424,9 @@ function renderPipe() {
   const val = s => pm === 'n' ? 1 : pm === 'area' ? (s.area || 0) / 1e4 : (s.capMw || 0);
   const cell = {}, add = (r, c, s) => { const k = r + '|' + c; (cell[k] = cell[k] || {v: 0, s: []}).v += val(s); cell[k].s.push(s); };
   S.filter(s => s.stage !== '준공').forEach(s => {
-    const r = REG[s.sido] || s.sido; let start = s.start;
-    if (!start) { if (!pre) return add(r, 'pre', s); const g = addM(s.permit, P.ps); start = (g < now ? now : g).toISOString().slice(0, 10); }
-    const end = addM(start, s.kind === '신축' ? dur : P.ot), y = end.getFullYear();
+    const r = REG[s.sido] || s.sido, q = dueOf(s); let start = s.start;
+    if (!start && !q) { if (!pre) return add(r, 'pre', s); const g = addM(s.permit, P.ps); start = (g < now ? now : g).toISOString().slice(0, 10); }
+    const end = q ? q.end : addM(start, s.kind === '신축' ? dur : P.ot), y = end.getFullYear();
     add(r, end < now ? 'late' : y <= y0 + 1 ? String(y0 + 1) : y === y0 + 2 ? String(y0 + 2) : 'later', s);
   });
   const regs = REGS.filter(r => cols.some(([c]) => cell[r + '|' + c]));
@@ -422,11 +444,11 @@ function renderPipe() {
   const nearCap = yrs.reduce((t, y) => t + (cell['수도권|' + y]?.s.length || 0), 0);
   $('pipeH').textContent = `${yrs[0]}~${yrs[1]}년 준공 예상 ${near}곳, 그중 수도권 ${nearCap}곳${pre ? '(착공 전 포함)' : ''}`;
   $('pipeDurL').textContent = `신축 공사 기간 가정 ${dur}개월 (실제 준공 ${P.nwN}건 중위값 ${fmt(P.nw, 1)}개월)`;
-  $('pipeNote').textContent = `착공일에 공사 기간을 더해 추정한 값입니다(대장에는 준공 예정일이 없음). 증축 · 대수선 · 용도변경은 실제 중위값 ${fmt(P.ot, 1)}개월(${P.otN}건)을 씁니다. '예정일 지남'은 추정 준공일이 오늘보다 앞선 공사 중 사업장으로, 지연됐거나 사용승인이 아직 대장에 안 올라온 곳입니다.${pre ? ` 착공 전은 허가 후 ${fmt(P.ps, 1)}개월(중위값)에 착공한다고 보고, 그 날짜가 이미 지났으면 오늘 착공으로 봅니다.` : ''} 확인 용량은 용량(MW)이 확인된 사업장만 더한 값(수전 · 기준 미표기 섞임, IT 전용 값 제외). 시장 참고: CBRE 집계(2026.7) 수도권 공급 예정 물량의 선임차 완료 비율 2027년 16.0%, 2028년 23.5%(블록미디어).`;
+  $('pipeNote').textContent = `발표된 준공 일정이 있으면 그 날짜를 쓰고, 없으면 착공일에 공사 기간을 더해 추정합니다(대장에는 준공 예정일이 없음). 증축 · 대수선 · 용도변경은 실제 중위값 ${fmt(P.ot, 1)}개월(${P.otN}건)을 씁니다. '예정일 지남'은 추정 준공일이 오늘보다 앞선 공사 중 사업장으로, 지연됐거나 사용승인이 아직 대장에 안 올라온 곳입니다.${pre ? ` 착공 전은 허가 후 ${fmt(P.ps, 1)}개월(중위값)에 착공한다고 보고, 그 날짜가 이미 지났으면 오늘 착공으로 봅니다.` : ''} 확인 용량은 용량(MW)이 확인된 사업장만 더한 값(수전 · 기준 미표기 섞임, IT 전용 값 제외). 시장 참고: CBRE 집계(2026.7) 수도권 공급 예정 물량의 선임차 완료 비율 2027년 16.0%, 2028년 23.5%(블록미디어).`;
 }
 document.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { pm = b.dataset.pm; document.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderPipe(); });
 $('pipePre').onclick = () => { pre = !pre; $('pipePre').setAttribute('aria-pressed', pre); renderPipe(); };
-$('pipeDur').oninput = () => { if (S.length) renderPipe(); };
+$('pipeDur').oninput = () => { if (S.length) { renderPipe(); renderTrend(); } };
 
 /* ---------- 장기 미착공 ---------- */
 let sm = 12, stN = 8;

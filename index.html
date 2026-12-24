@@ -85,6 +85,7 @@ svg.chart{width:100%;display:block;overflow:visible}
 svg.chart text{font:12px var(--font);fill:var(--mut)}
 svg.chart .ax{stroke:var(--line)}
 svg.chart .b1{fill:var(--b1)}svg.chart .b2{fill:var(--b2)}svg.chart .b3{fill:var(--b3)}
+svg.chart .bf{fill:url(#hf);stroke:var(--b3);stroke-width:1}svg.chart .hf0{fill:var(--tint)}svg.chart .hf1{fill:var(--b3);opacity:.55}svg.chart .fz{fill:var(--soft);opacity:.6}svg.chart .fv{fill:var(--ink);font-weight:600}.legend i.hx{background:repeating-linear-gradient(45deg,#7f97b8 0 2px,var(--tint) 2px 5px);box-shadow:inset 0 0 0 1px var(--b3)}
 svg.chart .ln{fill:none;stroke:var(--b2);stroke-width:2.2}
 svg.chart .hx{stroke:var(--ink)}svg.chart .hit{fill:transparent}
 .maph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
@@ -258,14 +259,15 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
       <div class="ctl">
         <div class="seg" role="group" aria-label="기준"><button id="mArea" aria-pressed="true">연면적</button><button id="mCnt" aria-pressed="false">건수</button><button id="mMw" aria-pressed="false">수전용량</button></div>
         <select id="trg" aria-label="지역"><option>전국</option><option>수도권</option><option>비수도권</option></select>
-        <div class="legend"><span><i style="background:var(--b1)"></i>허가</span><span><i style="background:var(--b2)"></i>착공</span><span><i style="background:var(--b3)"></i>준공</span></div>
+        <div class="legend"><span><i style="background:var(--b1)"></i>허가</span><span><i style="background:var(--b2)"></i>착공</span><span><i style="background:var(--b3)"></i>준공</span><span><i class="hx"></i>준공 예상</span></div>
       </div>
-      <svg class="chart" id="trendC" height="430" role="img" aria-label="연도별 허가 착공 준공 막대 그래프"></svg>
+      <svg class="chart" id="trendC" height="430" role="img" aria-label="연도별 허가 착공 준공과 2030년까지 준공 예상 막대 그래프"></svg>
+      <p class="small mut" id="dueN"></p>
       <p class="small mut" id="mwN" hidden></p>
       <div class="dur"><div class="maph"><h3>공급기간</h3><span class="small mut" id="durN"></span></div>
         <table><thead><tr><th>구간</th><th class="n">평균(개월)</th><th class="n">중위값(개월)</th></tr></thead><tbody id="durB"></tbody></table>
         <p class="small mut">이미 준공된 곳만 셉니다. 늦어지고 있는 사업장은 빠져 있어 실제보다 짧게 나올 수 있습니다.</p></div>
-      <details class="note"><summary>기준 보기</summary><p class="small">허가일 · 실제착공일 · 사용승인일이 속한 연도로 셉니다. 올해는 오늘까지 누적입니다. 같은 건물이 허가 → 착공 → 준공으로 넘어가므로 세 막대를 더하면 안 됩니다.</p></details>
+      <details class="note"><summary>기준 보기</summary><p class="small">허가일 · 실제착공일 · 사용승인일이 속한 연도로 셉니다. 올해는 오늘까지 누적입니다. 준공 예상은 공사 중인 신축 · 증축과, 착공 전이라도 준공 일정이 발표된 곳만 셉니다. 신축 공사 기간 가정은 아래 "준공 예정"에서 바꿀 수 있습니다. 같은 건물이 허가 → 착공 → 준공으로 넘어가므로 세 막대를 더하면 안 됩니다.</p></details>
     </div>
     <div class="card">
       <div class="maph"><h3>사업장 위치</h3><div class="seg" role="group" aria-label="지도 범위"><button id="zAll" aria-pressed="true">전국</button><button id="zCap" aria-pressed="false">수도권</button></div></div>
