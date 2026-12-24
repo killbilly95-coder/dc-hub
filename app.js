@@ -66,37 +66,106 @@ function renderHero() {
 /* ---------- 지도 ---------- */
 const proj = (lon, lat) => [(lon - G.lon0) * G.k * G.c, (G.lat1 - lat) * G.k];
 const VB = {all: () => [92, 0, 352, G.h], cap: () => { const [x0, y0] = proj(126.35, 38.05), [x1, y1] = proj(127.75, 36.85); return [x0, y0, x1 - x0, y1 - y0]; }};
-function renderMapBase() { drawMap(); }
+const GEO = {lot: '번지 위치에 표시', near: '가까운 번지 위치에 표시', ri: '리 중심에 표시', sgg: '시군구 중심에 표시'};
+let V = null, base = null, tileT = 0, raf = 0, dragged = false; // V = 지금 보이는 범위, base = 전국 · 수도권 버튼의 범위
+const pts = new Map();
 const LAB = {서울: [126.98, 37.56], 인천: [126.5, 37.5], 경기: [127.45, 37.3], 강원: [128.3, 37.75], 충북: [127.75, 36.85], 충남: [126.85, 36.5], 대전: [127.4, 36.33], 전북: [127.15, 35.75], 전남광주: [126.95, 34.95], 경북: [128.75, 36.4], 대구: [128.57, 35.85], 경남: [128.25, 35.4], 울산: [129.25, 35.55], 부산: [129.05, 35.18], 제주: [126.55, 33.38]};
+function resetView() { base = VB[zoom](); V = [...base]; paint(); }
+function renderMapBase() {
+  $('map').innerHTML = '<defs><radialGradient id="gz"><stop offset="0" stop-color="#ec5f6d" stop-opacity=".6"/><stop offset="1" stop-color="#ec5f6d" stop-opacity="0"/></radialGradient><radialGradient id="gk"><stop offset="0" stop-color="#3fae72" stop-opacity=".55"/><stop offset="1" stop-color="#3fae72" stop-opacity="0"/></radialGradient></defs>' +
+    `<g>${G.sido.map(s => `<path class="sido" d="${s.d}" vector-effect="non-scaling-stroke"/>`).join('')}</g><g id="gTile"></g><g id="gTop"></g>`;
+  resetView();
+}
+const zoomed = () => base && V[2] < base[2] * .999;
+function paint() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { drawMap(); clearTimeout(tileT); tileT = setTimeout(drawTiles, 150); }); }
+// 배율 f(1보다 작으면 확대), 화면에서 (fx, fy) 비율 지점을 고정하고, (dx, dy)만큼 옮긴다
+function moveView(f, fx = .5, fy = .5, dx = 0, dy = 0) {
+  const w = Math.min(base[2], Math.max(base[2] * f * (V[2] / base[2]), .9)), h = w * base[3] / base[2];
+  const x = V[0] + V[2] * fx - w * fx - dx * w, y = V[1] + V[3] * fy - h * fy - dy * h;
+  V = [Math.min(base[0] + base[2] - w, Math.max(base[0], x)), Math.min(base[1] + base[3] - h, Math.max(base[1], y)), w, h];
+  hideTip(); paint();
+}
+// 가까이 보면 길과 건물이 있는 배경 지도를 깐다. 못 받아 오면 시도 경계만 보인다.
+function drawTiles() {
+  const g = $('gTile'), deg = V[2] / (G.k * G.c), px = $('map').clientWidth || 600;
+  const on = deg < .7; $('map').classList.toggle('near', on); $('osm').hidden = !on;
+  if (!on) { g.innerHTML = ''; return; }
+  const z = Math.max(8, Math.min(18, Math.round(Math.log2(360 * px / (256 * deg))))), n = 2 ** z;
+  const tx = lon => (lon + 180) / 360 * n, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n; };
+  const lonOf = x => x / n * 360 - 180, latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+  const lon = x => x / (G.k * G.c) + G.lon0, lat = y => G.lat1 - y / G.k, keep = new Set();
+  for (let x = Math.floor(tx(lon(V[0]))); x <= Math.floor(tx(lon(V[0] + V[2]))); x++)
+    for (let y = Math.floor(ty(lat(V[1]))); y <= Math.floor(ty(lat(V[1] + V[3]))); y++) {
+      const id = `t${z}-${x}-${y}`; keep.add(id);
+      if (document.getElementById(id)) continue;
+      const [x0, y0] = proj(lonOf(x), latOf(y)), [x1, y1] = proj(lonOf(x + 1), latOf(y + 1)), im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+      im.id = id; im.setAttribute('x', x0); im.setAttribute('y', y0); im.setAttribute('width', (x1 - x0) * 1.004); im.setAttribute('height', (y1 - y0) * 1.004);
+      im.setAttribute('preserveAspectRatio', 'none'); im.onerror = () => im.remove();
+      im.setAttribute('href', `https://tile.openstreetmap.org/${z}/${x}/${y}.png`); g.append(im);
+    }
+  [...g.children].forEach(im => { if (!keep.has(im.id)) im.remove(); });
+}
 function drawMap() {
-  const svg = $('map'), vb = VB[zoom](), sc = vb[2] / 352;
-  svg.setAttribute('viewBox', vb.join(' '));
-  let h = '<defs><radialGradient id="gz"><stop offset="0" stop-color="#ec5f6d" stop-opacity=".6"/><stop offset="1" stop-color="#ec5f6d" stop-opacity="0"/></radialGradient><radialGradient id="gk"><stop offset="0" stop-color="#3fae72" stop-opacity=".55"/><stop offset="1" stop-color="#3fae72" stop-opacity="0"/></radialGradient></defs>';
-  h += G.sido.map(s => `<path class="sido" d="${s.d}" vector-effect="non-scaling-stroke"/>`).join('');
-  if (layerSub) h += M.power.subs.map(s => { const [x, y] = proj(s.lon, s.lat), r = (s.mw ? 13 + Math.sqrt(s.mw) * .55 : 14) * (zoom === 'cap' ? sc * 2 : 1); return `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${s.mw ? 'gk' : 'gz'})" data-s="${esc(s.name)}"/>`; }).join('');
+  const svg = $('map'); if (!V || !$('gTop')) return;
+  const sc = V[2] / 352, near = sc < .15;
+  svg.setAttribute('viewBox', V.join(' '));
+  let h = '';
+  if (layerSub) h += M.power.subs.map(s => { const [x, y] = proj(s.lon, s.lat), r = (s.mw ? 13 + Math.sqrt(s.mw) * .55 : 14) * Math.min(1, sc * 2); return `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${s.mw ? 'gk' : 'gz'})" data-s="${esc(s.name)}"/>`; }).join('');
   const names = zoom === 'cap' ? ['서울', '인천', '경기'] : Object.keys(LAB).filter(k => !['서울', '인천', '대전'].includes(k));
-  h += names.map(n => { const [x, y] = proj(...LAB[n]); return `<text x="${x}" y="${y}" text-anchor="middle" style="font-size:${12 * sc}px;stroke-width:${3 * sc}px">${n}</text>`; }).join('');
+  if (!near) h += names.map(n => { const [x, y] = proj(...LAB[n]); return `<text x="${x}" y="${y}" text-anchor="middle" style="font-size:${12 * sc}px;stroke-width:${3 * sc}px">${n}</text>`; }).join('');
   if (layerZone) h += M.zones.map(z => { const [x, y] = proj(z.lon, z.lat), r = 5.5 * sc; return `<path class="zone" d="M${x},${y - r}l${r},${r}l${-r},${r}l${-r},${-r}Z" stroke-width="${sc}" data-z="${esc(z.name)}"/>`; }).join('');
-  if (layerDc) h += filtered().filter(s => s.lon != null).sort((a, b) => (capOf(b) || 0) - (capOf(a) || 0)).map(s => { const [x, y] = proj(s.lon, s.lat), c = capOf(s), r = (c ? 4 + Math.sqrt(c) * .32 : 4) * sc, on = s.id === openId; return `<circle class="dc ${ST[s.stage]}${on ? ' on' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" stroke-width="${((on ? 3 : 1.2) * sc).toFixed(2)}" data-id="${esc(s.id)}"/>`; }).join('');
-  if (zoom === 'all') { // 울릉도 · 독도는 본토에서 멀어 따로 보여 준다
+  if (layerDc) {
+    const list = filtered().filter(s => s.lon != null).sort((a, b) => (capOf(b) || 0) - (capOf(a) || 0)), same = {};
+    list.forEach(s => (same[s.lon + ',' + s.lat] ||= []).push(s));
+    h += list.map(s => {
+      let [x, y] = proj(s.lon, s.lat); const c = capOf(s), r = (c ? 4 + Math.sqrt(c) * .32 : 4) * sc, on = s.id === openId, g = same[s.lon + ',' + s.lat];
+      if (near && g.length > 1) { const t = 2 * Math.PI * g.indexOf(s) / g.length, d = Math.max(9, g.length * 3) * sc; x += d * Math.cos(t); y += d * Math.sin(t); } // 같은 자리에 겹친 점은 둥글게 펼친다
+      return `<circle class="dc ${ST[s.stage]}${on ? ' on' : ''}" cx="${x.toFixed(4)}" cy="${y.toFixed(4)}" r="${r.toFixed(4)}" stroke-width="${((on ? 3 : 1.2) * sc).toFixed(4)}" data-id="${esc(s.id)}"/>`;
+    }).join('');
+  }
+  if (zoom === 'all' && !zoomed()) { // 울릉도 · 독도는 본토에서 멀어 따로 보여 준다
     const gb = G.sido.find(s => s.n === '경북'), [ux, uy] = proj(130.87, 37.5), [dx, dy] = proj(131.867, 37.242), X = 346, Y = 14, W = 92, H = 50;
     h += `<rect class="ins" x="${X}" y="${Y}" width="${W}" height="${H}" rx="6"/><svg x="${X}" y="${Y}" width="${W}" height="${H}" viewBox="${ux - 22} ${uy - 18} 124 67">${gb ? `<path class="sido" d="${gb.d}" vector-effect="non-scaling-stroke"/>` : ''}<circle cx="${dx}" cy="${dy}" r="2.5" fill="#aab2c0"/></svg><text x="${X + 18}" y="${Y + 40}" text-anchor="middle" style="font-size:10px;stroke-width:2px">울릉도</text><text x="${X + 74}" y="${Y + 46}" text-anchor="middle" style="font-size:10px;stroke-width:2px">독도</text>`;
   }
-  svg.innerHTML = h;
+  $('gTop').innerHTML = h;
+  $('mOut').disabled = $('mFit').disabled = !zoomed();
 }
 const byId = id => S.find(s => s.id === id);
 $('map').addEventListener('pointermove', e => {
+  if (pts.size) return hideTip();
   const t = e.target, id = t.dataset.id, sn = t.dataset.s, zn = t.dataset.z;
-  if (id) { const s = byId(id); showTip(e, `<b>${esc(s.name)}</b><br>${esc(s.sido)} ${esc(s.sgg)} ${esc(s.dong)}<br>${esc(s.stage)} · 허가 ${esc(s.permit)}${capOf(s) != null ? `<br>용량 ${esc(capLabel(s))} MW` : ''}`); }
+  if (id) { const s = byId(id); showTip(e, `<b>${esc(s.name)}</b><br>${esc(s.addr)}<br>${esc(s.stage)} · 허가 ${esc(s.permit)}${capOf(s) != null ? `<br>용량 ${esc(capLabel(s))} MW` : ''}<br><span class="mut">${GEO[s.geo] || '동 중심에 표시'}</span>`); }
   else if (sn) { const s = M.power.subs.find(x => x.name === sn); showTip(e, `<b>${esc(s.name)} 345kV</b><br>남은 여유 ${s.mw ? fmt(s.mw) + ' MW' : '없음'}<br>${esc(s.serves.slice(0, 6).join(', '))}${s.serves.length > 6 ? ' 외' : ''}`); }
   else if (zn) { const z = M.zones.find(x => x.name === zn); showTip(e, `<b>${esc(z.name)}</b><br>${esc(z.type)} · ${esc(z.date)}<br>${esc(z.desc)}`); }
   else hideTip();
 });
 $('map').addEventListener('pointerleave', hideTip);
-$('map').addEventListener('click', e => { const id = e.target.dataset.id; if (!id) return; openRow(id, true); });
+$('map').addEventListener('click', e => { if (dragged) return; const id = e.target.dataset.id; if (!id) return; openRow(id, true); });
+const at = (x, y) => { const b = $('map').getBoundingClientRect(); return [(x - b.left) / b.width, (y - b.top) / b.height, b]; };
+$('map').addEventListener('wheel', e => { // 트랙패드로 오므리고 벌리는 동작도 ctrlKey로 들어온다
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault(); const [fx, fy] = at(e.clientX, e.clientY), d = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+  moveView(Math.exp(Math.max(-60, Math.min(60, d)) * .006), fx, fy);
+}, {passive: false});
+// 마우스는 끌어서 옮기고, 손가락은 두 개로 확대하고 옮긴다(한 손가락은 화면 넘기기)
+$('map').addEventListener('pointerdown', e => { if (e.button) return; if (!pts.size) dragged = false; pts.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]); });
+addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  const old = [...pts.values()].map(q => [q[0], q[1]]); p[0] = e.clientX; p[1] = e.clientY;
+  if (Math.hypot(p[0] - p[2], p[1] - p[3]) > 4) dragged = true;
+  const now = [...pts.values()], mid = l => [l.reduce((a, q) => a + q[0], 0) / l.length, l.reduce((a, q) => a + q[1], 0) / l.length];
+  if (now.length === 1 && e.pointerType !== 'mouse' || !dragged) return;
+  const gap = l => l.length < 2 ? 1 : Math.max(20, Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]));
+  const [ox, oy] = mid(old), [nx, ny] = mid(now), [fx, fy, b] = at(ox, oy);
+  moveView(gap(old) / gap(now), fx, fy, (nx - ox) / b.width, (ny - oy) / b.height);
+});
+['pointerup', 'pointercancel'].forEach(t => addEventListener(t, e => pts.delete(e.pointerId)));
+$('mIn').onclick = () => moveView(.5);
+$('mOut').onclick = () => moveView(2);
+$('mFit').onclick = resetView;
 const press = (on, off) => { on.setAttribute('aria-pressed', 'true'); off.forEach(b => b.setAttribute('aria-pressed', 'false')); };
-$('zAll').onclick = () => { zoom = 'all'; press($('zAll'), [$('zCap')]); drawMap(); };
-$('zCap').onclick = () => { zoom = 'cap'; press($('zCap'), [$('zAll')]); drawMap(); };
+$('zAll').onclick = () => { zoom = 'all'; press($('zAll'), [$('zCap')]); resetView(); };
+$('zCap').onclick = () => { zoom = 'cap'; press($('zCap'), [$('zAll')]); resetView(); };
 $('lDc').onchange = e => { layerDc = e.target.checked; drawMap(); };
 $('lSub').onchange = e => { layerSub = e.target.checked; drawMap(); };
 $('lZone').onchange = e => { layerZone = e.target.checked; drawMap(); };

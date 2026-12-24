@@ -89,7 +89,12 @@ svg.chart .ln{fill:none;stroke:var(--b2);stroke-width:2.2}
 svg.chart .hx{stroke:var(--ink)}svg.chart .hit{fill:transparent}
 .maph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .mapg{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px}
-#map{width:100%;height:auto;display:block}
+.mapw{position:relative;min-width:0}
+#map{width:100%;height:auto;display:block;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;border-radius:14px;overflow:hidden}
+#map.near .sido{stroke:#8f99a8}
+.mz{position:absolute;right:8px;bottom:8px;display:grid;gap:6px}
+.mz button{width:44px;min-height:40px;padding:0;background:var(--bg);border-radius:11px;font-size:20px;line-height:1;box-shadow:0 1px 6px rgba(0,0,0,.18)}.mz #mFit{font-size:13px;font-weight:600}.mz button:disabled{opacity:.45}
+#osm{position:absolute;left:6px;bottom:6px;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,.88);font-size:11px;color:#3c3c43}
 #map .sido{fill:#eceef3;stroke:#c3c9d4;stroke-width:.8;stroke-linejoin:round}
 #map .dc{stroke:#fff;cursor:pointer}
 #map .dc.p{fill:var(--b1)}#map .dc.s{fill:var(--b2)}#map .dc.d{fill:var(--b3)}
@@ -251,7 +256,9 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
     <div class="card">
       <div class="maph"><h3>사업장 위치</h3><div class="seg" role="group" aria-label="지도 범위"><button id="zAll" aria-pressed="true">전국</button><button id="zCap" aria-pressed="false">수도권</button></div></div>
       <div class="mapg">
-        <svg id="map" role="img" aria-label="데이터센터 위치 지도"></svg>
+        <div class="mapw"><svg id="map" role="img" aria-label="데이터센터 위치 지도"></svg>
+          <div class="mz"><button id="mIn" aria-label="지도 확대">+</button><button id="mOut" aria-label="지도 축소">−</button><button id="mFit">처음</button></div>
+          <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a></div>
         <div class="lay">
           <p class="small" style="margin:0"><b>지도에 표시할 항목</b></p>
           <label><input type="checkbox" id="lDc" checked><span><b><i class="dot" style="background:var(--b1)"></i><i class="dot" style="background:var(--b2)"></i><i class="dot" style="background:var(--b3)"></i> 데이터센터</b><small>착공 전 · 공사 중 · 준공<br>원 크기 = 확인된 용량</small></span></label>
@@ -260,7 +267,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
           <div class="facts" id="bySido"></div>
         </div>
       </div>
-      <p class="small mut">점을 누르면 아래 목록에서 그 사업장이 열립니다. 지도는 목록 필터와 같이 움직입니다.</p>
+      <p class="small mut">Ctrl(맥은 ⌘)을 누른 채 마우스 스크롤로 확대하고, 끌어서 옮깁니다. 휴대폰은 두 손가락을 씁니다. 점을 누르면 아래 목록에서 그 사업장이 열립니다.</p>
     </div>
   </div>
 </section>
