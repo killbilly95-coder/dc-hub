@@ -1,0 +1,15 @@
+name: 건축물대장 조회(임시)
+on:
+  push:
+    branches: [ledger-check]
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 collectors/ledger.py
