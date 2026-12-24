@@ -36,13 +36,13 @@ function capLabel(s) {
 /* ---------- 데이터 읽기 ---------- */
 async function load() {
   const get = async p => { const r = await fetch(p); if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); };
-  [S, M, G, R] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json')]);
+  [S, M, G, R, DU] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json'), get('data/due.json').catch(() => null)]);   // 준공 예상 계산에 쓰므로 먼저 읽는다
   const pu = String(M.permits.updated || ''); $('upd').textContent = `인허가 기준 ${pu.length === 8 ? `${pu.slice(0, 4)}-${pu.slice(4, 6)}-${pu.slice(6)}` : M.built}`;
   renderHero(); renderMapBase(); renderTrend(); renderDur(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
   // 아래 파일은 없어도 나머지 화면은 그대로
   get('data/reports.json').then(renderReports).catch(() => {});
   get('data/market.json').then(d => { MK = d; renderMarket(); }).catch(() => {});
-  await Promise.all([get('data/around.json').then(d => { AR = d; }, () => {}), get('data/disputes.json').then(d => { DP = d; }, () => {}), get('data/due.json').then(d => { DU = d; }, () => {})]);
+  await Promise.all([get('data/around.json').then(d => { AR = d; }, () => {}), get('data/disputes.json').then(d => { DP = d; }, () => {})]);
   S.forEach(s => { const a = AR?.site[s.addr]; delete s._r; if (a?.geo === 'lot') { s.lon = a.lon; s.lat = a.lat; s.geo = 'lot'; } });
   renderList(); drawMap(); renderRiskNote(); siteReady();
 }
