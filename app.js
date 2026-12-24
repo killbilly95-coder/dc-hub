@@ -495,8 +495,8 @@ function renderReports(d) {
     $('rptMore').hidden = n >= d.items.length; $('rptMore').textContent = `${d.items.length - n}건 더 보기`;
   };
   $('rptMore').onclick = () => { n = 999; draw(); };
-  const c = Object.values(d.checked || {}).sort();
-  $('rptNote').textContent = `세빌스 · 쿠시먼은 매주 월요일 확인${c.length ? ` (최근 ${c[c.length - 1]})` : ''}, CBRE는 직접 추가`;
+  const c = (d.checked || {})['쿠시먼앤드웨이크필드'];
+  $('rptNote').textContent = `쿠시먼 서울 보고서는 매주 월요일 확인${c ? ` (최근 ${c})` : ''}. 세빌스 · CBRE는 직접 추가`;
   $('reports').hidden = !d.items.length; draw();
 }
 

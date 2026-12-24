@@ -1,6 +1,6 @@
 """데이터센터 리포트 목록 → data/reports.json. 제목 · 발행처 · 발행일 · 원문 링크만 모으고 파일은 받지 않는다.
 
-자동 확인: 세빌스, 쿠시먼앤드웨이크필드. CBRE는 자동 접속을 받지 않아 data/reports.json에 직접 적는다.
+자동 확인: 쿠시먼앤드웨이크필드. 세빌스는 GitHub 서버에서 403이라 다른 컴퓨터에서 돌릴 때만 된다. CBRE는 자동 접속을 받지 않아 data/reports.json에 직접 적는다.
 한 곳이 실패해도 멈추지 않고, 실패한 곳은 기존 목록을 그대로 둔다.
 """
 import datetime, html, json, pathlib, re, urllib.parse, urllib.request

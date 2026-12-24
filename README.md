@@ -17,7 +17,7 @@
 | `tools/export_public.py` | 공개 저장소용 폴더 만들기(공개 저장소에는 없음) |
 | `tools/build_map.py` | 경계 GeoJSON → `data/map.json` |
 | `collectors/permits.py` | 건축HUB 인허가 API로 새 건 추가 · 날짜 갱신(**미검증**) |
-| `collectors/reports.py` | 세빌스 · 쿠시먼 페이지에서 새 데이터센터 리포트를 찾아 `data/reports.json`에 추가. CBRE는 자동 접속을 받지 않아 손으로 추가 |
+| `collectors/reports.py` | 쿠시먼 · 세빌스 페이지에서 새 데이터센터 리포트를 찾아 `data/reports.json`에 추가. 세빌스는 GitHub 서버의 접속을 거절해(403) 매주 자동 확인이 안 되고, 다른 컴퓨터에서 실행하면 된다. CBRE는 자동 접속을 받지 않아 손으로 추가 |
 | `collectors/news.py` | **자동 실행 안 함.** Google 뉴스 RSS는 이용 조건상 개인 피드 리더 용도만 허용해 공개 사이트에 쓰지 않는다. 다른 출처로 바꿀 것 |
 
 ## 로컬에서 보기
