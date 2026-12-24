@@ -413,5 +413,5 @@ const seen = new Map(), nav = [...document.querySelectorAll('.top nav a, .tabs a
 const io = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target.id, e.isIntersecting)); const on = [...document.querySelectorAll('main section')].map(x => x.id).find(id => seen.get(id)); if (on) nav.forEach(a => a.classList.toggle('on', a.hash === '#' + on)); }, {rootMargin: '-90px 0px -55% 0px'});
 document.querySelectorAll('main section').forEach(x => io.observe(x));
 
-load().catch(err => { $('upd').textContent = '데이터를 읽지 못했습니다'; $('h1').textContent = '데이터 파일을 읽지 못했습니다'; $('lede').textContent = String(err.message || err); });
+load().catch(err => { $('upd').textContent = '데이터를 읽지 못했습니다'; $('h1').textContent = '데이터 파일을 읽지 못했습니다'; console.error(err); });
 }
