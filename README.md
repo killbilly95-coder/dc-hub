@@ -37,6 +37,7 @@ python3 collectors/news.py
 ```
 
 - GitHub에서는 Actions → "사이트 배포와 데이터 갱신" → Run workflow로 같은 일을 한다. 키는 저장소 Secrets의 `DATA_GO_KR_KEY`에만 둔다.
+- 매주 월요일 05:23(한국 시각)에 자동으로 돈다. `--probe`가 정상일 때만 `--refresh --scan`을 하고, 실패하면 데이터를 바꾸지 않는다.
 - `permits.py`의 요청주소와 항목 이름은 공개 라이브러리 PublicDataReader와 대조했고, 로직은 가짜 응답으로 시험했다.
   **실제 API 응답으로는 아직 확인하지 못했다.** `--probe`가 '정상'으로 끝나는지 먼저 볼 것.
 - 호출이 끝내 실패하면 파일을 바꾸지 않고 멈춘다.

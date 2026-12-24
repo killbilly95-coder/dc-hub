@@ -1,12 +1,12 @@
 # main에 올리면 GitHub Pages로 배포한다. Actions 화면에서 직접 실행하면 인허가 데이터도 갱신한다.
 # 필요한 것: Settings → Pages → Source를 "GitHub Actions"로, Secrets에 DATA_GO_KR_KEY.
-# probe가 정상으로 끝난 것을 본 뒤에 schedule을 켤 것(아래 주석).
+# 매주 월요일에는 접속 확인(probe)을 통과했을 때만 날짜와 새 사업장을 받는다. 실패하면 데이터도 사이트도 그대로 둔다.
 name: 사이트 배포와 데이터 갱신
 on:
   push:
     branches: [main]
-  # schedule:
-  #   - cron: "23 20 * * *"   # 매일 05:23(한국 시각)
+  schedule:
+    - cron: "23 20 * * 0"   # 매주 월요일 05:23(한국 시각)
   workflow_dispatch:
     inputs:
       mode:
@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: write
     env:
-      MODE: ${{ inputs.mode || 'refresh' }}
+      MODE: ${{ inputs.mode || 'weekly' }}
     steps:
       - uses: actions/checkout@v4
       - name: 인허가 데이터 받기
@@ -35,6 +35,7 @@ jobs:
             probe)   python3 collectors/permits.py --probe ;;
             refresh) python3 collectors/permits.py --refresh ;;
             scan)    python3 collectors/permits.py --refresh --scan ;;
+            weekly)  python3 collectors/permits.py --probe && python3 collectors/permits.py --refresh --scan ;;
           esac
       - name: 바뀐 데이터 저장
         if: env.MODE != 'probe'
