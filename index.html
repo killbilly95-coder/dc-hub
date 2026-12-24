@@ -80,6 +80,7 @@ button[aria-pressed=true],.card .ctl>button[aria-pressed=true]{background:var(--
 /* 추이 · 지도 */
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-left:auto}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.dur{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}.dur .maph{margin-bottom:4px}.dur th,.dur td{padding:9px 0}.dur th:first-child{padding-left:0}.dur td:last-child,.dur th:last-child{padding-right:0}.dur tbody th{color:var(--ink);font-size:14px;font-weight:500}.dur tbody tr:last-child>*{font-weight:700;border-bottom:0}.dur p{margin:8px 0 0}
 svg.chart{width:100%;display:block;overflow:visible}
 svg.chart text{font:12px var(--font);fill:var(--mut)}
 svg.chart .ax{stroke:var(--line)}
@@ -242,6 +243,9 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
         <div class="legend"><span><i style="background:var(--b1)"></i>허가</span><span><i style="background:var(--b2)"></i>착공</span><span><i style="background:var(--b3)"></i>준공</span></div>
       </div>
       <svg class="chart" id="trendC" height="430" role="img" aria-label="연도별 허가 착공 준공 막대 그래프"></svg>
+      <div class="dur"><div class="maph"><h3>공급기간</h3><span class="small mut" id="durN"></span></div>
+        <table><thead><tr><th>구간</th><th class="n">평균(개월)</th><th class="n">중위값(개월)</th></tr></thead><tbody id="durB"></tbody></table>
+        <p class="small mut">이미 준공된 곳만 셉니다. 늦어지고 있는 사업장은 빠져 있어 실제보다 짧게 나올 수 있습니다.</p></div>
       <details class="note"><summary>기준 보기</summary><p class="small">허가일 · 실제착공일 · 사용승인일이 속한 연도로 셉니다. 올해는 오늘까지 누적입니다. 같은 건물이 허가 → 착공 → 준공으로 넘어가므로 세 막대를 더하면 안 됩니다.</p></details>
     </div>
     <div class="card">

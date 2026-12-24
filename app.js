@@ -38,7 +38,7 @@ async function load() {
   const get = async p => { const r = await fetch(p); if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); };
   [S, M, G, R] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json')]);
   const pu = String(M.permits.updated || ''); $('upd').textContent = `인허가 기준 ${pu.length === 8 ? `${pu.slice(0, 4)}-${pu.slice(4, 6)}-${pu.slice(6)}` : M.built}`;
-  renderHero(); renderMapBase(); renderTrend(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
+  renderHero(); renderMapBase(); renderTrend(); renderDur(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
 }
 
 /* ---------- 요약 ---------- */
@@ -116,7 +116,7 @@ function step(m) { const r = (m || 1) / 5, p = 10 ** Math.floor(Math.log10(r)), 
 function nice(m) { const k = step(m); return Math.ceil((m || 1) / k) * k; }
 const ticks = m => { const k = step(m), a = []; for (let v = 0; v <= nice(m) + 1e-9; v += k) a.push(v); return a; };
 function renderTrend() {
-  const svg = $('trendC'), W = svg.clientWidth || 600, H = innerWidth < 601 ? 300 : innerWidth > 1000 ? 530 : 430, L = 40, B = 26, T = 22;
+  const svg = $('trendC'), W = svg.clientWidth || 600, H = innerWidth < 601 ? 300 : innerWidth > 1000 ? 340 : 430, L = 40, B = 26, T = 22;
   svg.setAttribute('height', H);
   const D = trendData(), max = nice(Math.max(...D.flatMap(d => [d.p, d.s, d.d])));
   const gw = (W - L) / D.length, bw = Math.max(4, Math.min(22, (gw - 14) / 3));
@@ -140,7 +140,15 @@ function renderTrend() {
 }
 $('mCnt').onclick = () => { trendMode = 'cnt'; press($('mCnt'), [$('mArea')]); renderTrend(); };
 $('mArea').onclick = () => { trendMode = 'area'; press($('mArea'), [$('mCnt')]); renderTrend(); };
-$('trg').onchange = () => { trendRg = $('trg').value; renderTrend(); };
+$('trg').onchange = () => { trendRg = $('trg').value; renderTrend(); renderDur(); };
+// 공급기간: 준공된 신축만. 대수선 · 증축은 기간이 짧아 섞으면 새로 짓는 기간이 짧아 보인다
+function renderDur() {
+  const rows = S.filter(s => s.kind === '신축' && s.permit && s.start && s.done && (trendRg === '전국' || s.region === trendRg));
+  const avg = a => a.reduce((t, v) => t + v, 0) / a.length;
+  const td = a => `<td class="n">${a.length ? fmt(avg(a), 1) : '–'}</td><td class="n">${a.length ? fmt(med(a), 1) : '–'}</td>`;
+  $('durB').innerHTML = [['허가 → 착공', 'permit', 'start'], ['착공 → 준공', 'start', 'done'], ['허가 → 준공', 'permit', 'done']].map(([k, a, b]) => `<tr><th scope="row">${k}</th>${td(rows.map(s => mon(s[a], s[b])))}</tr>`).join('');
+  $('durN').textContent = `${trendRg} 신축 준공 ${rows.length}건`;
+}
 const roT = new ResizeObserver(() => { if (S.length) { renderTrend(); renderIct(); } }); roT.observe($('trendC'));
 
 function renderBySido() {
@@ -278,8 +286,8 @@ function renderPipe() {
   const near = yrs.reduce((t, y) => t + regs.reduce((a, r) => a + (cell[r + '|' + y]?.s.length || 0), 0), 0);
   const nearCap = yrs.reduce((t, y) => t + (cell['수도권|' + y]?.s.length || 0), 0);
   $('pipeH').textContent = `${yrs[0]}~${yrs[1]}년 준공 예상 ${near}곳, 그중 수도권 ${nearCap}곳${pre ? '(착공 전 포함)' : ''}`;
-  $('pipeDurL').textContent = `신축 공사 기간 가정 ${dur}개월 (실제 준공 ${P.nwN}건 중앙값 ${fmt(P.nw, 1)}개월)`;
-  $('pipeNote').textContent = `착공일에 공사 기간을 더해 추정한 값입니다(대장에는 준공 예정일이 없음). 증축 · 대수선 · 용도변경은 실제 중앙값 ${fmt(P.ot, 1)}개월(${P.otN}건)을 씁니다. '예정일 지남'은 추정 준공일이 오늘보다 앞선 공사 중 사업장으로, 지연됐거나 사용승인이 아직 대장에 안 올라온 곳입니다.${pre ? ` 착공 전은 허가 후 ${fmt(P.ps, 1)}개월(중앙값)에 착공한다고 보고, 그 날짜가 이미 지났으면 오늘 착공으로 봅니다.` : ''} 확인 용량은 용량(MW)이 확인된 사업장만 더한 값(수전 · 기준 미표기 섞임, IT 전용 값 제외). 시장 참고: CBRE 집계(2026.7) 수도권 공급 예정 물량의 선임차 완료 비율 2027년 16.0%, 2028년 23.5%(블록미디어).`;
+  $('pipeDurL').textContent = `신축 공사 기간 가정 ${dur}개월 (실제 준공 ${P.nwN}건 중위값 ${fmt(P.nw, 1)}개월)`;
+  $('pipeNote').textContent = `착공일에 공사 기간을 더해 추정한 값입니다(대장에는 준공 예정일이 없음). 증축 · 대수선 · 용도변경은 실제 중위값 ${fmt(P.ot, 1)}개월(${P.otN}건)을 씁니다. '예정일 지남'은 추정 준공일이 오늘보다 앞선 공사 중 사업장으로, 지연됐거나 사용승인이 아직 대장에 안 올라온 곳입니다.${pre ? ` 착공 전은 허가 후 ${fmt(P.ps, 1)}개월(중위값)에 착공한다고 보고, 그 날짜가 이미 지났으면 오늘 착공으로 봅니다.` : ''} 확인 용량은 용량(MW)이 확인된 사업장만 더한 값(수전 · 기준 미표기 섞임, IT 전용 값 제외). 시장 참고: CBRE 집계(2026.7) 수도권 공급 예정 물량의 선임차 완료 비율 2027년 16.0%, 2028년 23.5%(블록미디어).`;
 }
 document.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { pm = b.dataset.pm; document.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderPipe(); });
 $('pipePre').onclick = () => { pre = !pre; $('pipePre').setAttribute('aria-pressed', pre); renderPipe(); };
