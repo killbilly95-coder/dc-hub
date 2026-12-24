@@ -16,7 +16,7 @@
 | `tools/export_public.py` | 공개 저장소용 폴더 만들기(공개 저장소에는 없음) |
 | `tools/build_map.py` | 경계 GeoJSON → `data/map.json` |
 | `collectors/permits.py` | 건축HUB 인허가 API로 새 건 추가 · 날짜 갱신(**미검증**) |
-| `collectors/news.py` | Google 뉴스 RSS로 최근 기사 갱신. `--sites`는 사업장별 기사까지(다른 사업장 기사가 섞일 수 있어 직접 확인할 때만) |
+| `collectors/news.py` | **자동 실행 안 함.** Google 뉴스 RSS는 이용 조건상 개인 피드 리더 용도만 허용해 공개 사이트에 쓰지 않는다. 다른 출처로 바꿀 것 |
 
 ## 로컬에서 보기
 
@@ -33,11 +33,10 @@ export DATA_GO_KR_KEY='공공데이터포털 일반 인증키'
 python3 collectors/permits.py --probe             # 접속 · 항목 이름 확인, 파일은 안 바꿈
 python3 collectors/permits.py --refresh           # 기존 사업장의 허가 · 착공 · 준공일
 python3 collectors/permits.py --refresh --scan    # 이미 사업장이 있는 법정동에서 새 사업장까지
-python3 collectors/news.py
 ```
 
 - GitHub에서는 Actions → "사이트 배포와 데이터 갱신" → Run workflow로 같은 일을 한다. 키는 저장소 Secrets의 `DATA_GO_KR_KEY`에만 둔다.
-- 매주 월요일 05:23(한국 시각)에 자동으로 돌아 최근 기사와 인허가를 받는다. `--probe`가 정상일 때만 `--refresh --scan`을 하고, 실패하면 데이터를 바꾸지 않는다.
+- 매주 월요일 05:23(한국 시각)에 자동으로 돌아 인허가를 받는다. `--probe`가 정상일 때만 `--refresh --scan`을 하고, 실패하면 데이터를 바꾸지 않는다.
 - `permits.py`의 요청주소와 항목 이름은 공개 라이브러리 PublicDataReader와 대조했고, 로직은 가짜 응답으로 시험했다.
   2026-12-24에 GitHub Actions에서 `--probe`로 실제 응답을 확인했다(항목 이름 · 날짜 일치).
 - 호출이 끝내 실패하면 파일을 바꾸지 않고 멈춘다.

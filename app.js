@@ -38,7 +38,7 @@ async function load() {
   const get = async p => { const r = await fetch(p); if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); };
   [S, M, G, R] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json')]);
   const pu = String(M.permits.updated || ''); $('upd').textContent = `인허가 기준 ${pu.length === 8 ? `${pu.slice(0, 4)}-${pu.slice(4, 6)}-${pu.slice(6)}` : M.built}`;
-  $('seedNote').textContent = `처음 목록과 용량은 공개된 현황 자료(${M.seed.date} 기준)를 옮긴 것이고, 인허가 날짜와 새 사업장, 최근 기사는 매주 월요일에 다시 받습니다.`;
+  $('seedNote').textContent = `처음 목록과 용량은 공개된 현황 자료(${M.seed.date} 기준)를 옮긴 것이고, 인허가 날짜와 새 사업장은 매주 월요일에 다시 받습니다.`;
   renderHero(); renderMapBase(); renderTrend(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
 }
 
