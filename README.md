@@ -13,6 +13,14 @@
 | `data/map.json` | 시 · 도 경계 SVG 경로 |
 | `data/grid.json` | 계통 대기 지표(전력계통영향평가 단계별 통과, 대기 물량, 심사 기준). **손으로 고치는 파일** |
 | `data/reports.json` | 데이터센터 리포트 목록(제목 · 발행처 · 발행일 · 원문 링크). 파일은 저장하지 않고 발행처로 연결 |
+| `around.js` | 반경 500m · 인입경로 추정 · 민원 가능성 계산. 화면과 수집기가 같이 쓴다 |
+| `data/around.json` | 사업장별 거주 인원, 학교, 요양시설, 가장 가까운 154kV 변전소 |
+| `data/schools.json`, `data/care.json` | 전국 초 · 중 · 고, 노인 요양 · 돌봄시설. 원본을 새로 받으면 `tools/build_places.py`로 다시 만든다 |
+| `data/subs154.json` | 154kV 변전소 위치. © OpenStreetMap 기여자, ODbL 1.0 |
+| `data/disputes.json` | 민원 · 반대 · 소송이 보도된 사업장과 보도된 인입경로. **손으로 고치는 파일** |
+| `data/market.json` | 건물 전기 사용량, 공장 · 창고 실거래가, SMP(수집기가 만듦) |
+| `collectors/market.py` | 공공데이터포털 → `data/market.json`, 용도지역은 `data/sites.json` |
+| `collectors/around.js` | SGIS → `data/around.json`, 요양시설 좌표. `SGIS_KEY`, `SGIS_SECRET` 필요 |
 | `tools/import_seed.py` | 초기 시드 → 위 data 형식 변환(한 번만, 공개 저장소에는 없음) |
 | `tools/export_public.py` | 공개 저장소용 폴더 만들기(공개 저장소에는 없음) |
 | `tools/build_map.py` | 경계 GeoJSON → `data/map.json` |
@@ -52,6 +60,20 @@ python3 collectors/permits.py --refresh --scan    # 이미 사업장이 있는 �
 `data/grid.json`은 보도 · 국감 자료를 손으로 옮긴 값이다. 새 수치가 나오면 `funnel.steps`, `figures`, `history`, `rules`를 고치고
 `updated`를 바꾼다. 변전소별 표는 `sites.json`의 `headroomSubs`와 단계로 화면에서 계산하므로 따로 고칠 것이 없다.
 2026-12-22에 기사 원문과 대조했다. 원문을 못 연 항목은 `"ok": false`로 두면 화면에 '원문 미확인'이 붙는다.
+
+## 민원 가능성
+
+| 항목 | 점수 | 기준 |
+|---|---|---|
+| 반경 500m 거주 인원 | 35 | 5,000명 이상 35 · 2,000명 이상 26 · 500명 이상 17 · 100명 이상 8 |
+| 가장 가까운 학교 · 요양시설 | 20 | 200m 안 20 · 500m 안 12 · 1km 안 4 |
+| 인입경로 | 15 | 거리 1km 안 3 · 3km 안 6 · 그 밖 9, 경로 200m 안 학교 · 요양시설 1~2곳 +3 · 3곳 이상 +6 |
+| 용도지역 | 15 | 주거 15 · 상업 9 · 녹지 · 관리 8 · 준공업 6 · 공업 0, 모르면 8 |
+| 규모 | 15 | 40MW 또는 연면적 4만㎡ 이상 15 · 10MW 또는 1.5만㎡ 이상 8 · 그 밖 3 |
+
+55점 이상 상, 30점 이상 중, 그 아래 하. 민원 보도가 있으면 점수와 관계없이 상. 이 사이트에서 정한 기준이며, 보도된 사업장과 비교해 경계를 고친다.
+거주 인원은 SGIS 집계구 인구를 원과 겹친 넓이만큼 나눠 더한 추정치다. 5명 미만으로 가려진 집계구는 0으로 센다.
+인입경로는 가장 가까운 154kV 변전소까지의 직선이다. 부천 삼정동 13-15처럼 더 먼 변전소에서 끌어오는 일이 있으므로 보도된 경로가 있으면 `data/disputes.json`의 `route`에 적는다.
 
 ## 준공 예정 물량
 

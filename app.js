@@ -16,7 +16,7 @@ function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; c
 function hideTip() { tip.style.display = 'none'; }
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 2200); }
 
-let S = [], M = null, G = null, R = null;
+let S = [], M = null, G = null, R = null, AR = null, DP = null, MK = null;   // AR 주변 500m, DP 민원 보도, MK 전기 · 실거래가 · SMP
 const st = Object.assign({stages: [...STAGES], sido: '전체', fav: false, q: '', sort: 'permit', dir: -1}, store.get('filters', {}));
 st.q = st.q || '';
 let stars = new Set(store.get('stars', []));
@@ -39,7 +39,12 @@ async function load() {
   [S, M, G, R] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json')]);
   const pu = String(M.permits.updated || ''); $('upd').textContent = `인허가 기준 ${pu.length === 8 ? `${pu.slice(0, 4)}-${pu.slice(4, 6)}-${pu.slice(6)}` : M.built}`;
   renderHero(); renderMapBase(); renderTrend(); renderDur(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
-  get('data/reports.json').then(renderReports).catch(() => {});   // 없어도 나머지 화면은 그대로
+  // 아래 파일은 없어도 나머지 화면은 그대로
+  get('data/reports.json').then(renderReports).catch(() => {});
+  get('data/market.json').then(d => { MK = d; renderMarket(); }).catch(() => {});
+  await Promise.all([get('data/around.json').then(d => { AR = d; }, () => {}), get('data/disputes.json').then(d => { DP = d; }, () => {})]);
+  S.forEach(s => { const a = AR?.site[s.addr]; delete s._r; if (a?.geo === 'lot') { s.lon = a.lon; s.lat = a.lat; s.geo = 'lot'; } });
+  renderList(); drawMap(); renderRiskNote(); siteReady();
 }
 
 /* ---------- 요약 ---------- */
@@ -172,10 +177,17 @@ $('lSub').onchange = e => { layerSub = e.target.checked; drawMap(); };
 $('lZone').onchange = e => { layerZone = e.target.checked; drawMap(); };
 
 /* ---------- 추이 ---------- */
+// 한 단지가 동별로 여러 번 허가를 받으면 단지 전체 용량이 건마다 적혀 있어, 주소와 용량이 같으면 처음 허가 한 건만 센다
+function mwRows(rows) {
+  const seen = new Set(), use = [], xs = rows.slice().sort((a, b) => (a.permit || '').localeCompare(b.permit || ''));
+  xs.forEach(s => { if (s.capMw == null) return; const k = s.addr + '|' + s.capMw; if (!seen.has(k)) { seen.add(k); use.push(s); } });
+  return {use, miss: xs.filter(s => s.capMw == null).length, same: xs.filter(s => s.capMw != null).length - use.length};
+}
 function trendData() {
   const rows = S.filter(s => trendRg === '전국' || s.region === trendRg);
   const y1 = +today.slice(0, 4), years = []; for (let y = 2020; y <= y1; y++) years.push(String(y));
-  const v = s => trendMode === 'cnt' ? 1 : (s.area || 0) / 10000;
+  if (trendMode === 'mw') { const f = mwRows(rows); rows.length = 0; rows.push(...f.use); }
+  const v = s => trendMode === 'cnt' ? 1 : trendMode === 'mw' ? s.capMw : (s.area || 0) / 10000;
   return years.map(y => {
     const o = {y, p: 0, s: 0, d: 0};
     rows.forEach(s => { if (s.permit?.startsWith(y)) o.p += v(s); if (s.start?.startsWith(y)) o.s += v(s); if (s.done?.startsWith(y)) o.d += v(s); });
@@ -191,9 +203,11 @@ function renderTrend() {
   const D = trendData(), max = nice(Math.max(...D.flatMap(d => [d.p, d.s, d.d])));
   const gw = (W - L) / D.length, bw = Math.max(4, Math.min(22, (gw - 14) / 3));
   const Y = v => T + (H - T - B) * (1 - v / max);
-  const unit = trendMode === 'cnt' ? '건' : '만㎡';
+  const unit = {cnt: '건', mw: 'MW', area: '만㎡'}[trendMode], dg0 = trendMode === 'area' ? 1 : 0;
+  const mr = trendMode === 'mw' ? mwRows(S.filter(s => trendRg === '전국' || s.region === trendRg)) : null;
+  $('mwN').hidden = !mr; if (mr) $('mwN').textContent = `수전용량이 확인된 ${mr.use.length + mr.same}건만 더한 값입니다(같은 단지 중복 ${mr.same}건은 한 번만). 미확인 ${mr.miss}건이 빠져 실제보다 작습니다. 수전 · IT 구분 없이 보도된 값도 들어 있습니다.`;
   let h = '';
-  for (const v of ticks(max)) { const y = Y(v); h += `<line class="ax" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${fmt(v, trendMode === 'cnt' || v === 0 || v >= 10 ? 0 : 1)}</text>`; }
+  for (const v of ticks(max)) { const y = Y(v); h += `<line class="ax" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${fmt(v, dg0 === 0 || v === 0 || v >= 10 ? 0 : 1)}</text>`; }
   D.forEach((d, i) => {
     const x0 = L + gw * i + (gw - bw * 3 - 4) / 2;
     [['p', 'b1'], ['s', 'b2'], ['d', 'b3']].forEach(([k, c], j) => {
@@ -205,11 +219,10 @@ function renderTrend() {
   });
   h += `<text x="${L - 6}" y="${T - 10}" text-anchor="end" style="font-size:12px">${unit}</text>`;
   svg.innerHTML = h;
-  svg.onpointermove = e => { const i = e.target.dataset.i; if (i == null) return hideTip(); const d = D[i], dg = trendMode === 'cnt' ? 0 : 1; showTip(e, `<b>${d.y}년${d.y === today.slice(0, 4) ? ' (오늘까지)' : ''}</b><br>허가 ${fmt(d.p, dg)}${unit}<br>착공 ${fmt(d.s, dg)}${unit}<br>준공 ${fmt(d.d, dg)}${unit}`); };
+  svg.onpointermove = e => { const i = e.target.dataset.i; if (i == null) return hideTip(); const d = D[i], dg = dg0; showTip(e, `<b>${d.y}년${d.y === today.slice(0, 4) ? ' (오늘까지)' : ''}</b><br>허가 ${fmt(d.p, dg)}${unit}<br>착공 ${fmt(d.s, dg)}${unit}<br>준공 ${fmt(d.d, dg)}${unit}`); };
   svg.onpointerleave = hideTip;
 }
-$('mCnt').onclick = () => { trendMode = 'cnt'; press($('mCnt'), [$('mArea')]); renderTrend(); };
-$('mArea').onclick = () => { trendMode = 'area'; press($('mArea'), [$('mCnt')]); renderTrend(); };
+[['mArea', 'area'], ['mCnt', 'cnt'], ['mMw', 'mw']].forEach(([k, m], i, xs) => { $(k).onclick = () => { trendMode = m; press($(k), xs.filter(x => x[0] !== k).map(x => $(x[0]))); renderTrend(); }; });
 $('trg').onchange = () => { trendRg = $('trg').value; renderTrend(); renderDur(); };
 // 공급기간: 준공된 신축만. 대수선 · 증축은 기간이 짧아 섞으면 새로 짓는 기간이 짧아 보인다
 function renderDur() {
@@ -228,6 +241,56 @@ function renderBySido() {
   $('bySido').innerHTML = `<div class="mut"><span>시 · 도별 인허가</span><span>건</span></div>` + top.map(([k, v]) => `<div><span>${esc(k)}</span><b>${v.n}</b></div>`).join('') + `<p class="small mut">수도권 ${cap}건(${Math.round(cap / S.length * 100)}%)</p>`;
 }
 
+/* ---------- 민원 가능성 ---------- */
+const RK = {상: 'hi', 중: 'mid', 하: 'low', '확인 전': 'na'}, SRC_W = '민원 · 반대 · 소송 보도가 있으면 점수와 관계없이 상';
+const aroundOf = s => AR?.site[s.addr] || null;
+const nearestOf = a => !a?.sch || !a.care ? undefined : [...a.sch, ...a.care].map(x => ({name: x[0], m: x[x.length - 1]})).sort((x, y) => x.m - y.m)[0] || null;
+function routeOf(a, addr) { const k = DP?.site[addr]?.route; return k ? {...k, known: true, hit: null} : a?.route ? {...a.route, part: !a.care} : null; }
+function riskOf(s) {
+  if (s._r) return s._r;
+  const a = aroundOf(s), r = Around.risk({pop: a?.pop, near: nearestOf(a), route: routeOf(a, s.addr), zone: s.zone, mw: s.capMw, gfa: s.area, reported: DP?.site[s.addr]});
+  return s._r = r;
+}
+const riskSort = r => r.lv === '확인 전' ? null : ({상: 200, 중: 100, 하: 0})[r.lv] + (r.score ?? 99);
+const riskBtn = (r, id) => `<button class="rk ${RK[r.lv]}" data-rk="${esc(id)}" aria-label="민원 가능성 ${r.lv}, 이유 보기">${r.lv}</button>`;
+const riskT = r => `민원 가능성 ${r.lv}${r.score != null ? ` · ${r.score}점` : ''}`;
+function riskHtml(r, bare) {
+  const n = r.reported;
+  return `${bare ? '' : `<b>${riskT(r)}</b>`}${n ? `<div class="rkn">${esc(n.k)}<br><span class="mut">${esc(n.o)}${n.d ? ' ' + esc(n.d) : ''} 보도</span></div>` : ''}` +
+    `<table class="rkt">${r.f.map(x => `<tr><td>${esc(x.t)}<small>${esc(x.why)}</small></td><td>${x.s == null ? '–' : x.s}/${x.max}</td></tr>`).join('')}</table>` +
+    (r.score == null && !n ? '<span class="mut">다섯 항목이 모두 확인되면 상 · 중 · 하로 나눕니다.</span>' : '');
+}
+let riskOn = null;
+const riskIn = new Map();     // 입지 분석 결과처럼 목록에 없는 판정
+function showRisk(b) {
+  const s = byId(b.dataset.rk), r = s ? riskOf(s) : riskIn.get(b.dataset.rk); if (!r) return;
+  const q = b.getBoundingClientRect(); showTip({clientX: q.left - 14, clientY: q.bottom - 8}, riskHtml(r));
+}
+document.addEventListener('pointerover', e => { const b = e.target.closest?.('[data-rk]'); if (b && e.pointerType === 'mouse') showRisk(b); });
+document.addEventListener('pointerout', e => { if (e.target.closest?.('[data-rk]') && e.pointerType === 'mouse' && !riskOn) hideTip(); });
+document.addEventListener('focusin', e => { if (e.target.matches('[data-rk]:focus-visible')) showRisk(e.target); });
+document.addEventListener('focusout', e => { if (e.target.matches('[data-rk]')) { riskOn = null; hideTip(); } });
+document.addEventListener('click', e => { // 누르면 고정, 다시 누르거나 다른 곳을 누르면 닫힘
+  const b = e.target.closest?.('[data-rk]');
+  if (!b) { if (riskOn) { riskOn = null; hideTip(); } return; }
+  e.stopPropagation(); e.preventDefault(); if (riskOn === b) { riskOn = null; hideTip(); } else { riskOn = b; showRisk(b); }
+}, true);
+addEventListener('scroll', () => { if (riskOn) { riskOn = null; hideTip(); } }, {passive: true});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { riskOn = null; hideTip(); } });
+const facil = (xs, f, none) => xs.length ? `<ul>${xs.slice(0, 8).map(f).join('')}${xs.length > 8 ? `<li class="mut">외 ${xs.length - 8}곳</li>` : ''}</ul>` : `<p class="small">${none}</p>`;
+function aroundHtml(a) {
+  if (!a) return '<p class="small mut">번지 위치 확인 전</p>';
+  const mark = m => m > 500 ? ' <span class="mut">(500m 밖, 가장 가까운 곳)</span>' : '';
+  return `<p class="small">거주 인원 ${a.pop == null ? '<span class="mut">확인 전</span>' : `<b>약 ${fmt(a.pop)}명</b> <span class="mut">${a.year}년</span>`}</p>
+    <div class="small"><b>학교</b>${facil(a.sch, x => `<li>${esc(x[0])} <span class="mut">${esc(x[1])} · ${esc(x[2])} · ${fmt(x[3])}m</span>${mark(x[3])}</li>`, '1km 안에 없음')}</div>
+    <div class="small"><b>노인 요양 · 돌봄시설</b>${a.care ? facil(a.care, x => `<li>${esc(x[0])} <span class="mut">${esc(x[1])} · ${fmt(x[2])}m</span>${mark(x[2])}</li>`, '1km 안에 없음') : '<p class="small mut">확인 전</p>'}</div>
+    ${a.route ? `<div class="small"><b>인입경로 추정</b><p>${esc(a.route.s)}변전소(154kV)에서 직선 ${(a.route.m / 1000).toFixed(1)}km${a.route.hit.length ? `, 경로 200m 안 ${esc(a.route.hit.slice(0, 3).map(h => h[0]).join(', '))}${a.route.hit.length > 3 ? ` 외 ${a.route.hit.length - 3}곳` : ''}` : ''}</p></div>` : ''}`;
+}
+function renderRiskNote() {
+  const c = {}; S.forEach(s => { const l = riskOf(s).lv; c[l] = (c[l] || 0) + 1; });
+  $('riskN').textContent = `민원 가능성은 이 사이트에서 정한 기준입니다. 거주 인원 35점, 학교 · 요양시설 거리 20점, 인입경로 15점, 용도지역 15점, 규모 15점을 더해 ${Around.CUT.hi}점 이상 상, ${Around.CUT.mid}점 이상 중, 그 아래 하. ${SRC_W}입니다. 인입경로는 가장 가까운 154kV 변전소까지의 직선으로 추정하며, 실제 선로는 다른 변전소에서 오거나 도로를 따라 돌아갈 수 있습니다. 지금은 상 ${c['상'] || 0} · 중 ${c['중'] || 0} · 하 ${c['하'] || 0} · 확인 전 ${c['확인 전'] || 0}건입니다.`;
+}
+
 /* ---------- 목록 ---------- */
 function filtered() {
   const q = st.q.trim().toLowerCase();
@@ -235,7 +298,7 @@ function filtered() {
     (!q || [s.name, s.addr, s.capText, s.kind].join(' ').toLowerCase().includes(q)));
 }
 function sorted(rows) {
-  const k = st.sort, d = st.dir, val = s => k === 'cap' ? capOf(s) : k === 'stage' ? STAGES.indexOf(s.stage) : s[k];
+  const k = st.sort, d = st.dir, val = s => k === 'cap' ? capOf(s) : k === 'stage' ? STAGES.indexOf(s.stage) : k === 'risk' ? riskSort(riskOf(s)) : s[k];
   return rows.slice().sort((a, b) => { const x = val(a), y = val(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * d; });
 }
 function buildFilters() {
@@ -268,16 +331,18 @@ function row(s) {
     <td class="n">${s.headroom ? `<span class="g">${fmt(s.headroom)}</span>` : s.headroom === 0 ? '–' : ''}${sub ? `<small>${sub}</small>` : ''}</td>
     <td class="n num">${fmt(s.area)}</td>
     <td class="dt">${day(s.permit)}</td><td class="dt">${day(s.start)}</td><td class="dt">${day(s.done)}</td>
-    <td><span class="st ${ST[s.stage]}">${esc(s.stage)}</span></td></tr>` + (s.id === openId ? detail(s) : '');
+    <td><span class="st ${ST[s.stage]}">${esc(s.stage)}</span></td>
+    <td>${riskBtn(riskOf(s), s.id)}</td></tr>` + (s.id === openId ? detail(s) : '');
 }
 function links(xs) { return xs.length ? `<ul>${xs.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> <span class="small mut">${esc(brief(x.o))} ${esc((x.d || '').slice(0, 10))}</span></li>`).join('')}</ul>` : '<p class="small mut">없음</p>'; }
 function detail(s) {
   const memo = store.get('memo.' + s.id, '');
   const subs = s.headroomSubs ? Object.entries(s.headroomSubs).map(([k, v]) => `${esc(k)} ${v ? fmt(v) + 'MW' : '여유 없음'}`).join(', ') : '정보 없음';
-  return `<tr class="det"><td colspan="10"><div class="det-g">
+  return `<tr class="det"><td colspan="11"><div class="det-g">
     <div><h4>용량 근거</h4>${s.capText ? `<p>${esc(s.capText)}</p>` : c0(s)}${s.capNote ? `<p class="small">${esc(s.capNote)}</p>` : ''}${s.capChecked ? `<p class="small mut">마지막 확인 ${esc(s.capChecked)}</p>` : ''}${links(s.capSrc)}</div>
     <div><h4>사업장</h4><p class="small">${esc(s.addr)}<br>허가 ${esc(s.permit || '–')} · 착공 ${esc(s.start || '–')} · 준공 ${esc(s.done || '–')}<br>용도지역 ${esc(s.zone || '–')} · 대지 ${fmt(s.plot)}㎡ · 용적률 ${fmt(s.far, 1)}%<br>데이터센터 층 연면적 ${fmt(s.dcArea)}㎡ (${s.area ? Math.round(s.dcArea / s.area * 100) : '–'}%)<br>관할 345kV 변전소: ${subs}</p>
-      <p class="small"><a href="https://map.kakao.com/?q=${encodeURIComponent(s.addr)}" target="_blank" rel="noopener">카카오맵에서 위치 보기</a></p></div>
+      <p class="small"><a href="https://map.kakao.com/?q=${encodeURIComponent(s.addr)}" target="_blank" rel="noopener">카카오맵에서 위치 보기</a> · <a href="#site" data-site="${esc(s.id)}">입지 분석 열기</a></p></div>
+    <div><h4>반경 500m</h4>${aroundHtml(aroundOf(s))}</div>
     <div><h4>관련 기사</h4>${links(s.news)}</div>
     <div><h4>내 메모</h4><textarea id="memo-${esc(s.id)}" data-memo="${esc(s.id)}" placeholder="딜 진행 상황, 연락처, 확인할 것 …">${esc(memo)}</textarea><p class="small mut">이 브라우저에만 저장됩니다.</p></div>
   </div></td></tr>`;
@@ -286,7 +351,7 @@ function c0(s) { return capOf(s) != null ? `<p>${esc(capLabel(s))} MW (${esc(s.c
 function renderList() {
   const rows = sorted(filtered());
   $('cnt').textContent = `${rows.length}건 / 전체 ${S.length}건`;
-  $('tb').innerHTML = rows.slice(0, shown).map(row).join('') || `<tr><td colspan="10" class="mut">조건에 맞는 건이 없습니다.</td></tr>`;
+  $('tb').innerHTML = rows.slice(0, shown).map(row).join('') || `<tr><td colspan="11" class="mut">조건에 맞는 건이 없습니다.</td></tr>`;
   $('more').hidden = rows.length <= shown;
   $('more').textContent = `${rows.length - shown}건 더 보기`;
   document.querySelectorAll('th button').forEach(b => { const on = b.dataset.k === st.sort; b.textContent = b.textContent.replace(/ [↑↓]$/, '') + (on ? (st.dir > 0 ? ' ↑' : ' ↓') : ''); b.closest('th').setAttribute('aria-sort', on ? (st.dir > 0 ? 'ascending' : 'descending') : 'none'); });
@@ -306,7 +371,7 @@ $('tb').addEventListener('click', e => {
 });
 $('tb').addEventListener('input', e => { const id = e.target.dataset.memo; if (id) store.set('memo.' + id, e.target.value); });
 
-const COLS = [['건물명', s => s.name], ['구분', s => s.kind], ['시도', s => s.sido], ['시군구', s => s.sgg], ['주소', s => s.addr], ['용량MW', s => s.capMw], ['IT MW', s => s.capIt], ['용량기준', s => s.capBasis], ['용량설명', s => s.capText], ['변전소여유MW', s => s.headroom], ['연면적㎡', s => s.area], ['허가', s => s.permit], ['착공', s => s.start], ['준공', s => s.done], ['단계', s => s.stage], ['관심', s => stars.has(s.id) ? '★' : ''], ['내 메모', s => store.get('memo.' + s.id, '')], ['기사', s => (s.news[0] || {}).u]];
+const COLS = [['건물명', s => s.name], ['구분', s => s.kind], ['시도', s => s.sido], ['시군구', s => s.sgg], ['주소', s => s.addr], ['민원 가능성', s => riskOf(s).lv], ['용량MW', s => s.capMw], ['IT MW', s => s.capIt], ['용량기준', s => s.capBasis], ['용량설명', s => s.capText], ['변전소여유MW', s => s.headroom], ['연면적㎡', s => s.area], ['허가', s => s.permit], ['착공', s => s.start], ['준공', s => s.done], ['단계', s => s.stage], ['관심', s => stars.has(s.id) ? '★' : ''], ['내 메모', s => store.get('memo.' + s.id, '')], ['기사', s => (s.news[0] || {}).u]];
 $('csv').onclick = async () => {
   const q = v => { v = v == null ? '' : String(v); return v.replace(/[\t\r\n]+/g, ' '); };
   const rows = sorted(filtered());
@@ -468,6 +533,162 @@ function renderIct() {
   svg.onpointerleave = () => { hideTip(); const hx = svg.querySelector('#hx'); if (hx) hx.style.display = 'none'; };
 }
 
+/* ---------- 실제 사용량 · 실거래가 · SMP ---------- */
+const hoursOf = ym => new Date(+ym.slice(0, 4), +ym.slice(4, 6), 0).getDate() * 24;
+function renderMarket() {
+  const P = MK.power, T = MK.trades, Q = MK.smp;
+  if (P) {
+    const rows = P.items.map(i => {
+      const ms = Object.keys(i.m).filter(m => i.m[m] > 0).sort().slice(-12), mw = ms.reduce((t, m) => t + i.m[m] / hoursOf(m), 0) / ms.length / 1000;
+      const s = S.filter(s => s.code === i.code).sort((a, b) => (b.capMw != null) - (a.capMw != null))[0]; return {i, s, ms, mw, cap: s?.capMw};
+    }).filter(r => r.s && r.ms.length).sort((a, b) => b.mw - a.mw);
+    let n = 8; const draw = () => {
+      $('pwB').innerHTML = rows.slice(0, n).map(r => `<tr><td><a href="#list" data-go="${esc(r.s.id)}"><b>${esc(r.i.name)}</b></a><small>${esc(r.s.sido)} ${esc(r.s.sgg)}</small></td><td class="n">${fmt(r.mw, 1)}</td><td class="n">${r.cap ? fmt(r.cap, r.cap % 1 ? 1 : 0) : ''}</td><td class="n">${r.cap ? fmt(r.mw / r.cap * 100) + '%' : ''}</td></tr>`).join('');
+      $('pwMore').hidden = n >= rows.length; $('pwMore').textContent = `${rows.length - n}곳 더 보기`; };
+    $('pwMore').onclick = () => { n = 999; draw(); }; draw();
+    const last = rows.flatMap(r => r.ms).sort().pop();
+    $('pwNote').textContent = `준공 사업장이 있는 번지 ${P.asked}곳 중 값이 있는 ${rows.length}곳. 건물 전기 사용량(kWh) ÷ 그 달 시간을 최근 최대 12개월 평균한 값(${last?.slice(0, 4)}-${last?.slice(4)}까지). 같은 번지의 다른 건물이 함께 들어갈 수 있고, 산업용 등 일부 계약은 빠져 실제보다 작을 수 있습니다.`;
+    $('pwCard').hidden = !rows.length;
+  }
+  if (T) {
+    const rows = T.items.filter(i => i.land).sort((a, b) => b.land - a.land), mx = Math.max(...rows.map(i => i.land)); let n = 10;
+    const draw = () => { $('trB').innerHTML = rows.slice(0, n).map(i => `<div class="rw"><span><b>${esc(i.name)}</b> <span class="small mut">${i.land_n}건</span></span><div class="br"><i style="width:${i.land / mx * 100}%"></i><span>${fmt(i.land)}만원/㎡</span></div></div>`).join(''); $('trMore').hidden = n >= rows.length; $('trMore').textContent = `${rows.length - n}곳 더 보기`; };
+    $('trMore').onclick = () => { n = 999; draw(); }; draw();
+    $('trNote').textContent = `${T.from} ~ ${T.to} 신고된 거래 중 땅과 건물을 통째로 판 건의 거래금액 ÷ 대지면적 중위값(건물값 포함). 해제 · 지분 거래와 3건 미만 지역은 뺐습니다.`;
+    $('trCard').hidden = !rows.length;
+  }
+  if (Q?.days?.length) {
+    const d = Q.days.slice().sort((a, b) => a[0].localeCompare(b[0])).slice(-90), svg = $('smpC'), avg = xs => xs.reduce((t, x) => t + x[1], 0) / xs.length;
+    $('smpCard').hidden = false; $('smpH').textContent = `전력도매가격(SMP, 육지) 최근 30일 평균 ${fmt(avg(d.slice(-30)), 1)}원/kWh`;
+    drawSmp = () => {
+      const W = svg.clientWidth || 500, H = 220, L = 40, B = 24, T0 = 20, mx = nice(Math.max(...d.map(x => x[1]))), X = i => L + (W - L - 6) * i / Math.max(1, d.length - 1), Y = v => T0 + (H - T0 - B) * (1 - v / mx);
+      svg.setAttribute('height', H);
+      svg.innerHTML = ticks(mx).map(v => `<line class="ax" x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join('') + `<path class="ln" d="M${d.map((x, i) => X(i).toFixed(1) + ',' + Y(x[1]).toFixed(1)).join('L')}"/><text x="${L}" y="${H - 6}">${esc(d[0][0].slice(5))}</text><text x="${W}" y="${H - 6}" text-anchor="end">${esc(d[d.length - 1][0].slice(5))}</text><rect class="hit" x="${L}" y="${T0}" width="${W - L}" height="${H - T0 - B}"/>`;
+      svg.onpointermove = e => { const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(d.length - 1, Math.round((e.clientX - b.left - L) / (W - L - 6) * (d.length - 1)))); showTip(e, `<b>${esc(d[i][0])}</b><br>하루 평균 ${fmt(d[i][1], 1)}원/kWh`); };
+      svg.onpointerleave = hideTip;
+    };
+    drawSmp(); new ResizeObserver(() => drawSmp()).observe(svg);
+  }
+  $('mkt').hidden = $('pwCard').hidden && $('trCard').hidden && $('smpCard').hidden;
+}
+let drawSmp = () => {};
+$('pwB').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); openRow(a.dataset.go, true); });
+
+/* ---------- 입지 분석 ---------- */
+const SIDO = {서울특별시: '서울', 인천광역시: '인천', 경기도: '경기', 강원특별자치도: '강원', 강원도: '강원', 충청북도: '충북', 충청남도: '충남', 대전광역시: '대전', 세종특별자치시: '세종', 전북특별자치도: '전북', 전라북도: '전북', 전남광주통합특별시: '전남광주', 전라남도: '전남광주', 광주광역시: '전남광주', 경상북도: '경북', 대구광역시: '대구', 경상남도: '경남', 울산광역시: '울산', 부산광역시: '부산', 제주특별자치도: '제주'};
+const ZONES = ['전용주거지역', '일반주거지역', '준주거지역', '상업지역', '준공업지역', '일반공업지역', '전용공업지역', '녹지지역', '관리지역', '농림지역'];
+let api = null, apiKey = '', big = null, runId = 0;
+const bigFiles = () => big = big || Promise.all(['schools', 'care', 'subs154'].map(f => fetch(`data/${f}.json`).then(r => { if (!r.ok) throw new Error(f); return r.json(); }))).then(([a, b, c]) => ({sch: a.rows, care: b.rows, subs: c.rows})).catch(e => { big = null; throw e; });
+function getApi() {
+  const k = store.get('sgis', null); if (!k?.id || !k.key) return null;
+  if (apiKey !== k.id + k.key) { apiKey = k.id + k.key; api = Around.client(k.id, k.key, {waits: [0, 700, 2000], timeout: 15000, base: window.SGIS_BASE}); }
+  return api;
+}
+function keyState() { const on = !!store.get('sgis', null)?.id; $('sKeyS').textContent = on ? 'SGIS 키 저장됨: 모든 지번을 분석할 수 있습니다' : 'SGIS 키를 넣으면 목록에 없는 지번도 분석합니다'; $('sKeyDel').hidden = !on; }
+$('sKeyF').onsubmit = e => { e.preventDefault(); const id = $('sKeyId').value.trim(), key = $('sKeySec').value.trim(); if (!id || !key) return toast('서비스 ID와 보안 Key를 모두 넣어 주세요'); store.set('sgis', {id, key}); $('sKeyId').value = $('sKeySec').value = ''; keyState(); toast('이 브라우저에 저장했습니다'); };
+$('sKeyDel').onclick = () => { try { localStorage.removeItem('dchub.sgis'); } catch {} api = null; apiKey = ''; keyState(); toast('키를 지웠습니다'); };
+const norm = t => t.trim().replace(/\s+/g, ' ').replace(/번지$/, '').replace(/산\s+(?=\d)/, '산').trim();
+function findSites(q) { // 목록에 있는 지번이면 그대로 쓴다. 앞의 시 · 군 · 구는 줄여 써도 된다
+  const w = norm(q).split(' '); if (w.length < 2) return [];
+  return [...new Map(S.filter(s => { const a = s.addr.split(' '); return a[a.length - 1] === w[w.length - 1] && a.includes(w[w.length - 2]) && w.every(x => a.some(y => y === x || y.startsWith(x))); }).map(s => [s.addr, s])).values()];
+}
+function siteReady() {
+  keyState();
+  $('sEx').innerHTML = '예: ' + ['성곡동 644-2', '덕이동 309-56', '신사동 587-10'].filter(x => findSites(x).length).map(x => `<button type="button" class="lk" data-ex="${x}">${x}</button>`).join(' ');
+}
+$('sEx').onclick = e => { const b = e.target.closest('[data-ex]'); if (b) { $('sQ').value = b.dataset.ex; clearOpt(); analyze(); } };
+const clearOpt = () => { $('sZone').value = ''; $('sMw').value = ''; $('sGfa').value = ''; $('sVia').value = ''; $('sSub').innerHTML = '<option value="">가장 가까운 곳</option>'; };
+$('sF').onsubmit = e => { e.preventDefault(); analyze(); };
+$('sQ').oninput = clearOpt;
+$('sSub').onchange = () => analyze();
+$('tb').addEventListener('click', e => { const a = e.target.closest('[data-site]'); if (!a) return; e.preventDefault(); e.stopPropagation(); $('sQ').value = byId(a.dataset.site).addr; clearOpt(); $('site').scrollIntoView(); analyze(); });
+
+const sameBlock = (a, b) => a === b || CAP.has(a) && CAP.has(b);
+function subsFor(o) { // 관할 정보가 있으면 관할, 없으면 가까운 345kV 변전소
+  const g = o.sgg.replace(/ /g, ''), all = M.power.subs.map(x => ({...x, km: o.lon ? Around.meters([o.lon, o.lat], [x.lon, x.lat]) / 1000 : null}));
+  let own = g ? all.filter(x => x.serves.some(v => v.replace(/ /g, '') === g) && (x.km != null ? x.km < 90 : true)) : [];
+  if (own.some(x => sameBlock(x.sido, o.sido))) own = own.filter(x => sameBlock(x.sido, o.sido) || x.km != null);
+  if (own.length) return {own: true, list: own};
+  return {own: false, list: o.lon ? all.sort((a, b) => a.km - b.km).slice(0, 3) : []};
+}
+async function analyze() {
+  const q = norm($('sQ').value), out = $('sOut'), id = ++runId; if (!q) return $('sQ').focus();
+  out.hidden = false; const say = h => { if (id === runId) out.innerHTML = `<div class="card">${h}</div>`; };
+  const hits = findSites(q);
+  if (hits.length > 1) { say(`<p><b>같은 지번이 ${hits.length}곳 있습니다.</b> 하나를 골라 주세요.</p>${hits.map(s => `<p><button type="button" class="lk" data-ex="${esc(s.addr)}">${esc(s.addr)}</button></p>`).join('')}`); out.onclick = e => { const b = e.target.closest('[data-ex]'); if (b) { $('sQ').value = b.dataset.ex; analyze(); } }; return; }
+  out.onclick = null; say('<p class="mut">분석하는 중…</p>');
+  const s = hits[0] || null, a = s && aroundOf(s), key = getApi(), miss = [];
+  const o = {addr: s ? s.addr : q, s, lon: null, lat: null, exact: false, sido: '', sgg: '', dong: '', pop: a?.pop ?? null, year: a?.year, sch: a?.sch || null, care: a?.care || null};
+  try {
+    if (s) { Object.assign(o, {sido: s.sido, sgg: s.sgg, dong: s.dong, lon: s.lon, lat: s.lat, exact: ['lot', 'near'].includes(s.geo)}); if (a) Object.assign(o, {lon: a.lon, lat: a.lat, exact: true}); }
+    if (!o.exact && key) {
+      const g = await Around.geocode(key, o.addr);
+      if (g) { Object.assign(o, {lon: g.lon, lat: g.lat, exact: g.exact}); if (!s) Object.assign(o, {sido: SIDO[g.sido] || g.sido || '', sgg: g.sgg || '', dong: g.dong || ''}); }
+      else if (!s) return say('<p><b>주소를 찾지 못했습니다.</b></p><p class="small mut">시 · 군 · 구부터 번지까지 넣어 주세요. 예: 경기도 안산시 단원구 성곡동 701-1</p>');
+    }
+    if (!s && !o.sido) { // 키가 없으면 글자에서 시도와 시군구만 읽는다
+      const w = q.split(' '), sd = SIDO[w[0]] || (Object.values(SIDO).includes(w[0]) ? w[0] : ''), sg = w.slice(1).filter(x => /[시군구]$/.test(x)).join(' ');
+      const like = S.find(x => w.some(y => y === x.dong.split(' ').pop() && y.length > 1) && (!sd || x.sido === sd));
+      Object.assign(o, {sido: sd || like?.sido || '', sgg: sg || like?.sgg || '', dong: w.find(x => /[동리가읍면]$/.test(x)) || ''});
+      if (!o.sido || !o.sgg) return say('<p><b>지역을 알 수 없습니다.</b></p><p class="small mut">시 · 도부터 번지까지 넣어 주세요. 예: 경기도 안산시 단원구 성곡동 701-1</p>');
+      if (like && like.sgg === o.sgg && !o.lon && like.dong.split(' ').pop() === o.dong) Object.assign(o, {lon: like.lon, lat: like.lat});
+    }
+  } catch (e) { if (e.auth) miss.push('SGIS 키가 맞지 않습니다. 키를 다시 확인해 주세요.'); else miss.push('SGIS에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }
+  let sts = [], rt = null;
+  if (o.exact) try {
+    const B = await bigFiles();
+    if (!o.sch) o.sch = Around.near(B.sch, o.lon, o.lat, 3, 4).filter((x, i) => x.m <= 500 || !i).map(({r, m}) => [r[0], r[1], r[2], m]);
+    const g = o.sgg.replace(/ /g, ''), wait = B.care.some(r => r[4] === null && r[3].replace(/ /g, '').endsWith(g));    // 그 지역 요양시설 좌표가 아직 없으면 '확인 전'
+    if (!o.care && !wait) o.care = Around.near(B.care.filter(r => r[4]), o.lon, o.lat, 4, 5).filter((x, i) => x.m <= 500 || !i).map(({r, m}) => [r[0], r[1], m]);
+    sts = Around.stations(B.subs, o.lon, o.lat);
+    const pick = sts[+$('sSub').value || 0], via = [], vt = $('sVia').value.split(',').map(norm).filter(Boolean);
+    for (const v of vt) { const h = findSites(v)[0], ha = h && aroundOf(h), p = ha || (key ? await Around.geocode(key, v) : null); if (p && (ha || p.exact)) via.push([p.lon, p.lat]); else miss.push(`경유 지점 "${v}"의 위치를 찾지 못해 뺐습니다.`); }
+    rt = {s: pick.s, ...Around.route([[pick.lon, pick.lat], ...via, [o.lon, o.lat]], B.sch, wait ? null : B.care), by: $('sSub').value !== '' || via.length};
+    const kn = DP?.site[o.addr]?.route; if (kn && !rt.by) rt = {...kn, known: true, hit: null};
+    $('sSub').innerHTML = `<option value="">가장 가까운 곳 (${esc(sts[0].s)})</option>` + sts.map((x, i) => `<option value="${i}"${$('sSub').value === String(i) ? ' selected' : ''}>${esc(x.s)} ${(x.m / 1000).toFixed(1)}km</option>`).join('');
+    if (o.pop == null && key && !miss.length) { const y = +today.slice(0, 4), pp = await Around.people(key, o.lon, o.lat, [y, y - 1, y - 2, y - 3]); if (pp) { o.pop = pp.pop; o.year = pp.year; } }
+  } catch (e) { miss.push(e.auth ? 'SGIS 키가 맞지 않습니다.' : '주변 자료 일부를 읽지 못했습니다.'); }
+  if (id !== runId) return;
+  if (!o.exact) miss.push(key ? '번지 위치를 찾지 못해 500m 분석과 인입경로를 뺐습니다.' : '번지 위치는 SGIS 키를 넣어야 찾을 수 있어 500m 분석과 인입경로를 뺐습니다.');
+  else if (o.pop == null) miss.push(key ? '거주 인원을 받지 못했습니다.' : '거주 인원은 SGIS 키를 넣으면 채워집니다.');
+  draw1(o, rt, miss);
+}
+function draw1(o, rt, miss) {
+  const s = o.s, mw = parseFloat($('sMw').value) || s?.capMw || null, gfa = parseFloat($('sGfa').value) || s?.area || null, zone = $('sZone').value || s?.zone || '', cap = CAP.has(o.sido);
+  const known = o.exact && o.sch, r = Around.risk({pop: o.pop, near: known && o.care ? nearestOf(o) : undefined, route: rt && {...rt, part: !o.care && !rt.known}, zone, mw, gfa, reported: DP?.site[o.addr]});
+  riskIn.set('site', r);
+  const P = subsFor(o), free = P.list.filter(x => x.mw), here = o.sgg.replace(/ /g, '');
+  const seen = new Set([o.addr]), nb = S.filter(x => !seen.has(x.addr) && seen.add(x.addr)).map(x => ({x, km: o.lon && x.lon ? Around.meters([o.lon, o.lat], [x.lon, x.lat]) / 1000 : null, rough: !o.exact || !['lot', 'near'].includes(x.geo)}));
+  const near = o.exact ? nb.filter(n => n.km != null && n.km <= 3).sort((a, b) => a.km - b.km) : nb.filter(n => n.x.sido === o.sido && n.x.sgg === o.sgg && (!o.dong || n.x.dong.split(' ').pop() === o.dong.split(' ').pop()));
+  const tr = MK?.trades?.items.find(i => i.name.replace(/ /g, '') === (o.sido + here));
+  const z = zone ? /공업|산업단지/.test(zone) ? 'ok' : /주거/.test(zone) ? 'no' : '' : null;
+  const good = [], bad = [];
+  if (r.lv === '하') good.push('민원 가능성 하'); if (r.lv === '상') bad.push(r.reported ? `민원 보도 있음: ${r.reported.k}` : '민원 가능성 상'); if (r.lv === '중') bad.push('민원 가능성 중');
+  if (z === 'ok') good.push(`용도지역 ${zone}`); if (z === 'no') bad.push(`용도지역 ${zone}`);
+  if (P.own) (free.length ? good : bad).push(free.length ? `관할 345kV 변전소 여유 있음(${free.map(x => `${x.name} ${fmt(x.mw)}MW`).join(', ')})` : '관할 345kV 변전소 남은 여유 없음');
+  else if (P.list.length && !free.length) bad.push('가까운 345kV 변전소 세 곳 모두 남은 여유 없음');
+  if (mw) (mw < 10 ? good : bad).push(mw < 10 ? `수전용량 ${mw}MW로 전력계통영향평가 기준(10MW) 미만` : `수전용량 ${mw}MW, 전력계통영향평가 대상${cap ? '(수도권 75점 이상 통과)' : ''}`);
+  if (rt && !rt.known) (rt.m <= 1000 && !rt.hit.length ? good : rt.hit.length || rt.m > 3000 ? bad : []).push(rt.m <= 1000 && !rt.hit.length ? `154kV 변전소 1km 안(${rt.s})` : `인입경로 추정 ${(rt.m / 1000).toFixed(1)}km${rt.hit.length ? `, 경로 가까이 학교 · 요양시설 ${rt.hit.length}곳` : ''}`);
+  if (rt?.known) bad.push(`보도된 인입경로 ${rt.s}변전소에서 약 ${rt.m / 1000}km`);
+  const li = xs => xs.length ? `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="small mut">없음</p>';
+  const c = (t, h) => `<div class="sc"><h4>${t}</h4>${h}</div>`;
+  $('sOut').innerHTML = `<div class="card"><div class="maph"><p class="find">${esc(o.addr)}</p><span>민원 가능성 ${riskBtn(r, 'site')}</span></div>
+    ${s ? `<p class="small mut">인허가 목록에 있는 사업장: <a href="#list" data-go="${esc(s.id)}">${esc(s.name)}</a> · ${esc(s.stage)}</p>` : ''}
+    <div class="two gb"><div><h4 class="g">유리한 점</h4>${li(good)}</div><div><h4 class="lo">확인할 점</h4>${li(bad)}</div></div>
+    <div class="sg">
+      ${c(riskT(r), `<div class="small">${riskHtml(r, true)}</div>`)}
+      ${c('반경 500m', known ? aroundHtml({...o, route: null}) : '<p class="small mut">확인 전</p>')}
+      ${c('인입경로', rt ? `<p class="small"><b>${esc(rt.s)}변전소에서 약 ${(rt.m / 1000).toFixed(1)}km</b> <span class="mut">${rt.known ? '보도된 경로' : rt.by ? '입력한 경로 기준' : '직선 추정'}</span></p>${rt.hit ? `<div class="small"><b>경로 200m 안 학교${o.care ? ' · 요양시설' : ''}</b>${facil(rt.hit, h => `<li>${esc(h[0])} <span class="mut">${esc(h[1])}</span></li>`, '없음')}</div>` : ''}<p class="small mut">실제 선로는 도로를 따라 돌아가고 다른 변전소에서 올 수 있습니다. 위 칸에서 변전소와 경유 지점을 바꾸면 다시 계산합니다.</p>` : '<p class="small mut">확인 전</p>')}
+      ${c('345kV 변전소 여유', P.list.length ? `<p class="small mut">${P.own ? '관할 변전소' : '관할 정보 없음, 가까운 순(직선거리)'}</p><ul class="small">${P.list.map(x => `<li>${esc(x.name)} ${x.mw ? `<b class="g">${fmt(x.mw)}MW</b>` : '<b class="lo">여유 없음</b>'}${x.km != null && !P.own ? ` <span class="mut">${fmt(x.km)}km</span>` : ''}</li>`).join('')}</ul><p class="small mut">기준 ${esc(M.power.headroomUpdated)}. 실제 공급은 한전 검토로 정해집니다.</p>` : '<p class="small mut">정보 없음</p>')}
+      ${c('전력계통영향평가', mw ? `<p class="small"><b>${mw >= 10 ? '대상' : '대상 아님'}</b> <span class="mut">수전용량 ${mw}MW, 기준 10MW 이상</span></p>${mw >= 10 && cap ? '<p class="small">수도권 데이터센터는 75점 이상이어야 통과합니다.</p>' : ''}` : '<p class="small mut">위 칸에 수전용량을 넣으면 판정합니다(10MW 이상 대상).</p>')}
+      ${c('용도지역', zone ? `<p class="small"><b>${esc(zone)}</b> <span class="mut">${$('sZone').value ? '입력한 값' : '인허가 대장'}</span></p>` : `<p class="small mut">위 칸에서 골라 주세요. <a href="https://www.eum.go.kr" target="_blank" rel="noopener">토지이음에서 확인</a></p>`)}
+      ${c(o.exact ? '3km 안 데이터센터' : '같은 동 데이터센터', near.length ? `<p class="small"><b>${near.length}곳</b></p><ul class="small">${near.slice(0, 6).map(n => `<li><a href="#list" data-go="${esc(n.x.id)}">${esc(n.x.name)}</a> <span class="mut">${esc(n.x.stage)}${n.km != null && o.exact ? ` · ${n.rough ? '약 ' : ''}${fmt(n.km, 1)}km` : ''}${capOf(n.x) != null ? ` · ${n.x.capMw == null ? 'IT ' : ''}${fmt(capOf(n.x), capOf(n.x) % 1 ? 1 : 0)}MW` : ''}</span></li>`).join('')}</ul>${near.length > 6 ? `<p class="small mut">외 ${near.length - 6}곳</p>` : ''}` : '<p class="small">없음</p>')}
+      ${c('공장 · 창고 실거래가', tr ? `<p class="small"><b>${tr.land ? `${fmt(tr.land)}만원/㎡` : '단가 계산 어려움(3건 미만)'}</b> <span class="mut">${esc(tr.name)} 최근 1년 ${tr.n}건, 대지면적당 중위값</span></p>` : '<p class="small mut">정보 없음</p>')}
+    </div>${miss.length ? `<p class="small mut" style="margin-top:14px">${miss.map(esc).join('<br>')}</p>` : ''}</div>`;
+  $('sOut').onclick = e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); openRow(a.dataset.go, true); };
+}
+$('sZone').innerHTML = '<option value="">용도지역 선택</option>' + ZONES.map(z => `<option>${z}</option>`).join('');
+
 /* ---------- 제도 · 기사 ---------- */
 let tag = '전체', newsN = 6, tlN = innerWidth < 601 ? 5 : 11;
 function renderPolicy() {
@@ -496,7 +717,7 @@ function renderReports(d) {
   };
   $('rptMore').onclick = () => { n = 999; draw(); };
   const c = (d.checked || {})['쿠시먼앤드웨이크필드'];
-  $('rptNote').textContent = `쿠시먼 서울 보고서는 매주 월요일 확인${c ? ` (최근 ${c})` : ''}. 세빌스 · CBRE는 직접 추가`;
+  $('rptNote').textContent = `쿠시먼 서울 보고서는 매주 월요일 확인${c ? ` (최근 ${c})` : ''}. 세빌스 · CBRE · 증권사는 직접 추가`;
   $('reports').hidden = !d.items.length; draw();
 }
 

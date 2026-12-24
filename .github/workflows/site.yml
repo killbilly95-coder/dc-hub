@@ -1,5 +1,5 @@
 # main에 올리면 GitHub Pages로 배포한다. Actions 화면에서 직접 실행하면 인허가 데이터도 갱신한다.
-# 필요한 것: Settings → Pages → Source를 "GitHub Actions"로, Secrets에 DATA_GO_KR_KEY.
+# 필요한 것: Settings → Pages → Source를 "GitHub Actions"로, Secrets에 DATA_GO_KR_KEY. 주변 인구 · 요양시설은 SGIS_KEY, SGIS_SECRET도 있어야 받는다(없으면 건너뜀).
 # 매주 월요일에는 리포트 목록을 먼저 확인하고(인허가와 따로 저장), 인허가는 접속 확인(probe)을 통과했을 때만 날짜와 새 사업장을 받는다. 인허가가 실패하면 인허가 데이터는 그대로 둔다.
 name: 사이트 배포와 데이터 갱신
 on:
@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "probe=접속 확인만, refresh=기존 사업장 날짜, scan=날짜와 새 사업장, reports=리포트 목록만"
+        description: "probe=접속 확인만, refresh=기존 사업장 날짜, scan=날짜와 새 사업장, reports=리포트 목록만, market=전기 사용량 · 실거래가 · SMP · 용도지역, market-probe=그 접속 확인만, around=주변 인구 · 시설(SGIS), around-probe=그 접속 확인만"
         type: choice
-        options: [probe, refresh, scan, reports]
+        options: [probe, refresh, scan, reports, market, market-probe, around, around-probe]
         default: probe
 concurrency:
   group: site-${{ github.ref }}
@@ -36,9 +36,52 @@ jobs:
           git commit -m "리포트 목록 갱신" -- data/reports.json
           git push
           echo "saved=1" >> "$GITHUB_OUTPUT"
-  collect:
+  extra:
     needs: reports
-    if: always() && !cancelled() && github.event_name != 'push' && inputs.mode != 'reports'
+    if: always() && !cancelled() && (github.event_name == 'schedule' || startsWith(inputs.mode, 'market') || startsWith(inputs.mode, 'around'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    outputs:
+      saved: ${{ steps.save.outputs.saved }}
+    env:
+      MODE: ${{ inputs.mode || 'weekly' }}
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      SGIS_KEY: ${{ secrets.SGIS_KEY }}
+      SGIS_SECRET: ${{ secrets.SGIS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 전기 사용량 · 실거래가 · SMP · 용도지역 · 주변 시설 받기
+        run: |
+          bad=0
+          case "$MODE" in
+            market-probe) python3 collectors/market.py --probe || bad=1 ;;
+            market)       python3 collectors/market.py || bad=1 ;;
+            around-probe) node collectors/around.js --probe || bad=1 ;;
+            around)       node collectors/around.js || bad=1 ;;
+            weekly)       python3 collectors/market.py || bad=1; node collectors/around.js || bad=1 ;;
+          esac
+          echo "BAD=$bad" >> "$GITHUB_ENV"
+      - id: save
+        name: 바뀐 데이터 저장
+        run: |
+          git add -- data
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "주변 · 시장 데이터 갱신"
+            git push
+            echo "saved=1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 실패 알림
+        if: env.BAD == '1'
+        run: echo "::error::일부 데이터를 받지 못했습니다. 기존 값을 그대로 둡니다." && exit 1
+  collect:
+    needs: [reports, extra]
+    if: always() && !cancelled() && (github.event_name == 'schedule' || contains(fromJSON('["probe","refresh","scan"]'), inputs.mode))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -68,8 +111,8 @@ jobs:
           git commit -m "데이터 갱신" -- data
           git push
   deploy:
-    needs: [reports, collect]
-    if: always() && !cancelled() && (needs.collect.result == 'success' || needs.collect.result == 'skipped' || needs.reports.outputs.saved == '1')
+    needs: [reports, extra, collect]
+    if: always() && !cancelled() && (needs.collect.result == 'success' || needs.collect.result == 'skipped' || needs.reports.outputs.saved == '1' || needs.extra.outputs.saved == '1')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -82,7 +125,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - run: mkdir _site && cp -r index.html app.js data _site/
+      - run: mkdir _site && cp -r index.html app.js around.js data _site/
       - uses: actions/upload-pages-artifact@v3
       - id: pages
         uses: actions/deploy-pages@v4

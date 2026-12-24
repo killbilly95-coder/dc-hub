@@ -5,6 +5,15 @@
  },
  "items": [
   {
+   "t": "데이터센터: 데크크2 (한국데센 정상영업합니다)",
+   "p": "하나증권",
+   "d": "2026-11-09",
+   "per": null,
+   "u": "https://file.hanaw.com/download/research/FileServer/WEB/industry/industry/2026/11/06/DCC2_261109_.pdf",
+   "f": "https://file.hanaw.com/download/research/FileServer/WEB/industry/industry/2026/11/06/DCC2_261109_.pdf",
+   "seen": "2026-12-24"
+  },
+  {
    "t": "아시아 태평양 데이터센터 투자 현황 2026 (영문)",
    "p": "쿠시먼앤드웨이크필드",
    "d": "2026-08-23",
@@ -26,6 +35,24 @@
    "f": null
   },
   {
+   "t": "AI팩토리 시대의 개발, 전력에서 금융까지: 상업용 부동산 시리즈 ③ 데이터센터",
+   "p": "삼성증권",
+   "d": "2026-06",
+   "per": null,
+   "u": "https://samsungpop.com/common.do?cmd=down&contentType=application%2Fpdf&fileName=2020%2F2026061815530320K_02_01.pdf&inlineYn=Y&saveKey=research.pdf",
+   "f": "https://samsungpop.com/common.do?cmd=down&contentType=application%2Fpdf&fileName=2020%2F2026061815530320K_02_01.pdf&inlineYn=Y&saveKey=research.pdf",
+   "seen": "2026-12-24"
+  },
+  {
+   "t": "AIDC가 여는 온사이트 BTM 발전 시대",
+   "p": "iM증권",
+   "d": "2026-05-11",
+   "per": null,
+   "u": "https://stock.pstatic.net/stock-research/industry/61/20260511_industry_266808000.pdf",
+   "f": "https://stock.pstatic.net/stock-research/industry/61/20260511_industry_266808000.pdf",
+   "seen": "2026-12-24"
+  },
+  {
    "t": "서울 데이터센터 시장 보고서 2025년 하반기",
    "p": "쿠시먼앤드웨이크필드",
    "d": "2026-03-03",
@@ -34,11 +61,36 @@
    "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2025/q4/apac-and-gc/2025-h2-korea-data-center-market-report_kor.pdf?rev=7814bee83ddc4cf8b5a32e4aebcf2f9f"
   },
   {
+   "t": "글로벌 데이터센터 투자시장 동향",
+   "p": "대신증권",
+   "d": "2026-02",
+   "per": null,
+   "u": "https://file.alphasquare.co.kr/media/pdfs/market-report/071527_00_Global%20Data%20Center%20Investment%20Trends_vF.pdf",
+   "f": "https://file.alphasquare.co.kr/media/pdfs/market-report/071527_00_Global%20Data%20Center%20Investment%20Trends_vF.pdf",
+   "seen": "2026-12-24"
+  },
+  {
    "t": "한국 데이터센터 시장 - 2025년 상반기",
    "p": "세빌스",
    "d": "2025-06-19",
    "u": "https://www.savills.co.kr/research_articles/166316/222899-0",
    "f": "https://pdf.savills.asia/asia-pacific-research/asia-pacific-research/acr---ko-datactr-1h-2025-k-reformatted.pdf"
+  },
+  {
+   "t": "2024 한국 데이터센터 시장",
+   "p": "세빌스",
+   "d": "2024-04-08",
+   "u": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf",
+   "f": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf"
+  },
+  {
+   "t": "데이터센터 산업분석",
+   "p": "한화투자증권",
+   "d": "2023-11-28",
+   "per": null,
+   "u": "https://ssl.pstatic.net/imgstock/upload/research/company/1701133491461.pdf",
+   "f": "https://ssl.pstatic.net/imgstock/upload/research/company/1701133491461.pdf",
+   "seen": "2026-12-24"
   },
   {
    "t": "서울 데이터센터 시장 보고서 2025년 상반기",
@@ -63,13 +115,6 @@
    "per": "2024-06",
    "u": "https://www.cushmanwakefield.com/ko-kr/south-korea/insights/seoul-data-center-marketbeat-report",
    "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2024/q2/apac-and-gc/korea-data-center-1h-2024-dc_kor.pdf?rev=b7989e5a04e14fa5bb2110de6f986fb1"
-  },
-  {
-   "t": "2024 한국 데이터센터 시장",
-   "p": "세빌스",
-   "d": "2024-04-08",
-   "u": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf",
-   "f": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf"
   },
   {
    "t": "서울 데이터센터 시장 보고서 2023년 하반기",

@@ -139,6 +139,18 @@ textarea{width:100%;min-height:80px;border:0;border-radius:14px;padding:12px;bac
 #q{flex:1 1 200px;max-width:280px}
 #cnt{margin-left:auto;font-size:13px;color:var(--mut)}
 
+/* 민원 가능성 · 입지 분석 */
+.rk{min-height:0;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:700;line-height:1.6;cursor:help;white-space:nowrap}
+.rk.hi,.rk.hi:hover{background:#fde3e5;color:#b3202e}.rk.mid,.rk.mid:hover{background:#fdeccb;color:#865400}.rk.low,.rk.low:hover{background:#dcf3e5;color:#17693c}.rk.na,.rk.na:hover{background:var(--soft);color:var(--mut)}
+.rkn{margin:4px 0;font-weight:600}.rkt{font-size:13px;margin:4px 0}.rkt td,.rkt td:first-child,.rkt td:last-child{padding:4px 0;vertical-align:top}.rkt td:last-child{text-align:right;white-space:nowrap;padding-left:12px;font-weight:600}
+#site .ctl #sQ{flex:1 1 280px;max-width:560px;min-height:44px}#site .go{background:var(--b2);color:#fff;min-height:44px;padding:0 22px}
+.opt{margin:8px 0 4px}.opt label{display:flex;align-items:center;gap:8px;font-size:13px}.opt input{min-height:38px;border:0;border-radius:12px;background:var(--soft);padding:0 12px;width:110px;font-size:14px}.opt #sVia,.opt input[type=password]{width:190px}.opt button{background:var(--soft)}
+.lk{min-height:0;padding:4px 10px;border-radius:99px;background:var(--soft);color:var(--bink);font-size:13px}
+#sOut{margin-top:16px}#sOut ul{margin:4px 0;padding-left:18px}#sOut li{margin:3px 0}#sOut>.card>.maph>span{font-size:14px;white-space:nowrap}
+.gb{margin:12px 0}.gb li{font-size:14px}.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.sc{background:var(--soft);border-radius:16px;padding:14px 16px}
+
+#pwCard th,#pwCard td{padding:10px 0 10px 8px}#pwCard th:first-child,#pwCard td:first-child{padding-left:0}#pwCard tr>:last-child{padding-right:0}
+
 /* 준공 예정 */
 .rng{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 12px;font-size:14px}
 .rng input{flex:1 1 200px;max-width:380px;accent-color:var(--b2);min-height:36px}
@@ -213,9 +225,10 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
   #tbl tr.r{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:14px 16px}#tbl tr.r td{padding:0}#tbl tr.r td::before{display:none}
   #tbl tr.r td:nth-child(1){grid-area:1/2;justify-self:end}#tbl tr.r td:nth-child(2){grid-area:1/1}#tbl tr.r td:nth-child(3){grid-area:2/1}
   #tbl tr.r td:nth-child(4){grid-area:2/2;text-align:right}#tbl tr.r td:nth-child(10){grid-area:3/2;justify-self:end}#tbl tr.r td:nth-child(7){grid-area:3/1;font-size:13px;color:var(--mut)}#tbl tr.r td:nth-child(7)::before{content:"허가";display:inline;float:none;margin:0 6px 0 0;width:auto}
-  #tbl tr.r td:nth-child(5),#tbl tr.r td:nth-child(6),#tbl tr.r td:nth-child(8),#tbl tr.r td:nth-child(9){display:none}#tbl tr.r td:nth-child(4):empty{display:none}
+  #tbl tr.r td:nth-child(11){grid-area:4/2;justify-self:end}#tbl tr.r td:nth-child(5),#tbl tr.r td:nth-child(6),#tbl tr.r td:nth-child(8),#tbl tr.r td:nth-child(9){display:none}#tbl tr.r td:nth-child(4):empty{display:none}
+  .opt label{flex:1 1 100%}.opt input,.opt #sVia,.opt input[type=password]{flex:1;width:auto;min-width:0;min-height:42px;font-size:16px}.opt select{flex:1;min-width:0}.rk,.lk{min-height:30px;font-size:13px}
   .mx .h,.mx .rw{grid-template-columns:58px minmax(0,1fr) minmax(0,1fr) 40px;gap:6px}
-  .tabs{position:fixed;inset:auto 16px max(16px,env(safe-area-inset-bottom,0));z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:99px;box-shadow:0 8px 30px rgba(0,0,0,.16);padding:4px 8px}
+  .tabs{position:fixed;inset:auto 16px max(16px,env(safe-area-inset-bottom,0));z-index:6;display:grid;grid-template-columns:repeat(6,1fr);background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:99px;box-shadow:0 8px 30px rgba(0,0,0,.16);padding:4px 8px}
   .tabs a{display:grid;justify-items:center;gap:2px;padding:8px 0;font-size:11px;font-weight:600;color:var(--mut);text-decoration:none}.tabs a.on{color:var(--bink)}
   .tabs svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
   footer{padding-bottom:110px}}
@@ -226,7 +239,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#sum"><svg viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="3" width="22" height="5.5" rx="2" fill="#142d69"/><rect x="2" y="10.3" width="22" height="5.5" rx="2" fill="#2f6bed"/><rect x="2" y="17.6" width="22" height="5.5" rx="2" fill="#a9c4fa"/></svg>DC 허브</a>
-  <nav aria-label="구역"><a href="#sum">요약</a><a href="#trend">추이·지도</a><a href="#list">인허가 목록</a><a href="#pipe">준공 예정</a><a href="#stall">장기 미착공</a><a href="#grid">계통 대기</a><a href="#power">전력</a><a href="#policy">제도·리포트</a></nav>
+  <nav aria-label="구역"><a href="#sum">요약</a><a href="#trend">추이·지도</a><a href="#list">인허가 목록</a><a href="#site">입지 분석</a><a href="#pipe">준공 예정</a><a href="#stall">장기 미착공</a><a href="#grid">계통 대기</a><a href="#power">전력</a><a href="#policy">제도·리포트</a></nav>
 </div></header>
 <div class="head"><div class="wrap">
   <div><h1 id="h1">데이터센터 개발 현황</h1><span id="upd">데이터 불러오는 중…</span></div>
@@ -243,11 +256,12 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
   <div class="two">
     <div class="card">
       <div class="ctl">
-        <div class="seg" role="group" aria-label="기준"><button id="mArea" aria-pressed="true">연면적</button><button id="mCnt" aria-pressed="false">건수</button></div>
+        <div class="seg" role="group" aria-label="기준"><button id="mArea" aria-pressed="true">연면적</button><button id="mCnt" aria-pressed="false">건수</button><button id="mMw" aria-pressed="false">수전용량</button></div>
         <select id="trg" aria-label="지역"><option>전국</option><option>수도권</option><option>비수도권</option></select>
         <div class="legend"><span><i style="background:var(--b1)"></i>허가</span><span><i style="background:var(--b2)"></i>착공</span><span><i style="background:var(--b3)"></i>준공</span></div>
       </div>
       <svg class="chart" id="trendC" height="430" role="img" aria-label="연도별 허가 착공 준공 막대 그래프"></svg>
+      <p class="small mut" id="mwN" hidden></p>
       <div class="dur"><div class="maph"><h3>공급기간</h3><span class="small mut" id="durN"></span></div>
         <table><thead><tr><th>구간</th><th class="n">평균(개월)</th><th class="n">중위값(개월)</th></tr></thead><tbody id="durB"></tbody></table>
         <p class="small mut">이미 준공된 곳만 셉니다. 늦어지고 있는 사업장은 빠져 있어 실제보다 짧게 나올 수 있습니다.</p></div>
@@ -294,11 +308,33 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
       <th><button data-k="start">착공</button></th>
       <th><button data-k="done">준공</button></th>
       <th><button data-k="stage">단계</button></th>
+      <th><button data-k="risk">민원 가능성</button></th>
     </tr></thead>
     <tbody id="tb"></tbody>
   </table></div></div>
   <button id="more" class="more" hidden>더 보기</button>
-  <details class="note"><summary>기준 보기</summary><p class="small">층별 용도에 '데이터센터'가 들어간 허가만 모았습니다. 행을 누르면 용량 근거 · 관련 기사 · 내 메모가 열립니다. 용량은 기사 · 운영사 발표 · 공개 보고서에서 확인된 값만 적습니다. 수전 = 한전에서 받는 전력, IT = 서버용 전력. 변전소 여유는 그 시 · 군 · 구를 맡은 345kV 변전소의 남은 공급 여유로, '–'는 남은 여유 없음입니다.</p></details>
+  <details class="note"><summary>기준 보기</summary><p class="small">층별 용도에 '데이터센터'가 들어간 허가만 모았습니다. 행을 누르면 용량 근거 · 관련 기사 · 내 메모가 열립니다. 용량은 기사 · 운영사 발표 · 공개 보고서에서 확인된 값만 적습니다. 수전 = 한전에서 받는 전력, IT = 서버용 전력. 변전소 여유는 그 시 · 군 · 구를 맡은 345kV 변전소의 남은 공급 여유로, '–'는 남은 여유 없음입니다.</p><p class="small" id="riskN"></p></details>
+</section>
+
+<section class="sec" id="site">
+  <div class="sh"><h2>지번으로 입지 분석</h2><span>국가데이터처 SGIS · 교육부 · 국민건강보험공단 · 한국전력 · OpenStreetMap</span></div>
+  <div class="card">
+    <form id="sF">
+      <div class="ctl" style="margin-bottom:8px"><input type="search" id="sQ" placeholder="경기도 안산시 단원구 성곡동 701-1" aria-label="사업지 지번" autocomplete="off"><button class="go">분석</button></div>
+      <p class="small mut" id="sEx"></p>
+      <details class="note" id="sOpt"><summary>조건 넣기</summary><div class="ctl opt">
+        <select id="sZone" aria-label="용도지역"></select>
+        <label>수전용량<input type="number" id="sMw" min="0" step="0.1" inputmode="decimal">MW</label>
+        <label>연면적<input type="number" id="sGfa" min="0" inputmode="numeric">㎡</label>
+        <label>인입 변전소<select id="sSub" aria-label="인입 변전소"><option value="">가장 가까운 곳</option></select></label>
+        <label>경유 지점<input type="text" id="sVia" placeholder="지번, 쉼표로 구분" autocomplete="off"></label>
+      </div></details>
+    </form>
+    <details class="note"><summary id="sKeyS">SGIS 키</summary>
+      <form class="ctl opt" id="sKeyF"><label>서비스 ID<input type="password" id="sKeyId" autocomplete="off"></label><label>보안 Key<input type="password" id="sKeySec" autocomplete="off"></label><button>저장</button><button type="button" id="sKeyDel" hidden>지우기</button></form>
+      <p class="small">키는 이 브라우저에만 저장되고 SGIS로만 보냅니다. 여러 사람이 쓰는 컴퓨터에서는 쓰고 나서 지우세요. <a href="https://sgis.mods.go.kr/developer/" target="_blank" rel="noopener">키 발급</a></p></details>
+  </div>
+  <div id="sOut" hidden aria-live="polite"></div>
 </section>
 
 <section class="sec" id="pipe">
@@ -365,6 +401,15 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
       <details class="note"><summary>기준 보기</summary><p class="small">수도권 시 · 군 · 구별 최근 12개월 평균 − 직전 12개월 평균. 그 지역의 데이터센터를 함께 적었습니다.</p></details>
     </div>
   </div>
+  <div id="mkt" hidden>
+    <div class="two">
+      <div class="card" id="pwCard" hidden><h3>데이터센터가 실제로 쓰는 전기</h3>
+        <table style="margin-top:8px"><thead><tr><th>사업장</th><th class="n">평균 사용(MW)</th><th class="n">용량(MW)</th><th class="n">사용률</th></tr></thead><tbody id="pwB"></tbody></table>
+        <button id="pwMore" class="more" hidden></button><details class="note"><summary>기준 보기</summary><p class="small" id="pwNote"></p></details></div>
+      <div class="card" id="trCard" hidden><h3>공장 · 창고 실거래가</h3><div class="gr" id="trB" style="margin-top:8px"></div><button id="trMore" class="more" hidden></button><details class="note"><summary>기준 보기</summary><p class="small" id="trNote"></p></details></div>
+    </div>
+    <div class="card" id="smpCard" hidden><h3 id="smpH"></h3><svg class="chart" id="smpC" height="220" role="img" aria-label="하루 평균 전력도매가격 선 그래프" style="margin-top:10px"></svg></div>
+  </div>
   <div class="card"><h3 style="margin-bottom:12px">전기가 남는 곳과 데이터센터가 몰린 곳</h3><div class="mx" id="mx"></div><details class="note"><summary>기준 보기</summary><p class="small" id="mxNote"></p></details></div>
 </section>
 
@@ -384,7 +429,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
 <footer id="about"><div class="wrap">
   <div class="cols"><div>
     <h3>출처</h3>
-    <p class="small">국토교통부 · 한국전력 · 한국전력거래소 · 통계청(지도) · 정부 발표 · 언론 보도</p>
+    <p class="small">국토교통부 · 한국전력 · 한국전력거래소 · 국가데이터처(인구 · 지도) · 교육부 · 국민건강보험공단 · 정부 발표 · 언론 보도 · 154kV 변전소 위치 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자(ODbL)</a></p>
   </div>
   <div>
     <h3>갱신</h3>
@@ -395,10 +440,11 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
     <p class="small">공개 자료를 모은 개인 참고용 화면입니다. 누락 · 오기가 있을 수 있으니 세움터 건축물대장과 각 기관 원문으로 확인하세요. 투자 권유나 의사결정의 근거가 아닙니다.</p>
   </div>
 </div></div></footer>
-<nav class="tabs" aria-label="바로 가기"><a href="#sum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h7V4H4zM13 20h7V4h-7zM4 20h7v-5H4z"/></svg>요약</a><a href="#list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>목록</a><a href="#pipe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>준공 예정</a><a href="#grid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>계통</a><a href="#policy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>제도</a></nav>
+<nav class="tabs" aria-label="바로 가기"><a href="#sum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h7V4H4zM13 20h7V4h-7zM4 20h7v-5H4z"/></svg>요약</a><a href="#list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>목록</a><a href="#site"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>입지</a><a href="#pipe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>준공 예정</a><a href="#grid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>계통</a><a href="#policy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>제도</a></nav>
 
 <div id="tip" role="tooltip"></div>
 <div id="toast" role="status"></div>
+<script src="around.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
