@@ -20,7 +20,7 @@ function saveCare(care) {
 
 async function main() {
   if (!SGIS_KEY || !SGIS_SECRET) return console.log('SGIS_KEY · SGIS_SECRET이 없어 건너뜀');
-  const api = A.client(SGIS_KEY.trim(), SGIS_SECRET.trim(), {base: SGIS_API_BASE});
+  const api = A.client(SGIS_KEY.trim(), SGIS_SECRET.trim(), {base: SGIS_API_BASE, timeout: 8000, waits: [0, 300, 700, 1500, 3000, 5000, 8000, 8000]});   // 서버가 접속을 자주 놓쳐 짧게 끊고 여러 번 시도한다
   const sites = read('sites.json'), care = read('care.json'), schools = read('schools.json'), subs = read('subs154.json');
   const by = new Map(); sites.forEach(s => by.has(s.addr) ? 0 : by.set(s.addr, s));
   const list = probe ? [...by.values()].slice(0, 3) : [...by.values()], y = +kst().slice(0, 4), years = [y, y - 1, y - 2, y - 3], cache = {}, pos = {};

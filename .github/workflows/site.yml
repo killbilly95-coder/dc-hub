@@ -34,7 +34,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "리포트 목록 갱신" -- data/reports.json
-          git push
+          git pull -q --rebase && git push
           echo "saved=1" >> "$GITHUB_OUTPUT"
   extra:
     needs: reports
@@ -73,7 +73,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "주변 · 시장 데이터 갱신"
-            git push
+            git pull -q --rebase && git push
             echo "saved=1" >> "$GITHUB_OUTPUT"
           fi
       - name: 실패 알림
@@ -109,7 +109,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "데이터 갱신" -- data
-          git push
+          git pull -q --rebase && git push
   deploy:
     needs: [reports, extra, collect]
     if: always() && !cancelled() && (needs.collect.result == 'success' || needs.collect.result == 'skipped' || needs.reports.outputs.saved == '1' || needs.extra.outputs.saved == '1')

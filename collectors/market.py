@@ -10,7 +10,7 @@
 """
 import argparse, datetime, json, os, pathlib, re, statistics, sys, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -21,12 +21,12 @@ TRADES = "1613000/RTMSDataSvcInduTrade/getRTMSDataSvcInduTrade"
 ZONE = "1613000/ArchPmsHubService/getApJijiguInfo"
 REAL = re.compile(r"(전용|일반|준|중심|근린|유통|보전|생산|자연|계획|제[123]종)\S*(주거|상업|공업|녹지|관리)지역$|^(농림지역|자연환경보전지역)$")
 SMP = "B552115/SmpWithForecastDemand/getSmpWithForecastDemand"
-WAITS = [float(x) for x in os.environ.get("API_WAITS", "0,2,6,20,45").split(",")]
+WAITS = [float(x) for x in os.environ.get("API_WAITS", "0,2,6,20").split(",")]
 SMP_DAYS = 90            # 하루 호출 한도가 100회라 한 번에 넘기지 않는다
 
 
 class ApiError(Exception):
-    pass
+    fatal = False
 
 
 def today():
@@ -64,7 +64,9 @@ def rows(path, waits=None, **params):
             except urllib.error.HTTPError as e:
                 last = f"HTTP {e.code} {e.read().decode('utf-8', 'replace')[:160]}"
                 if e.code in (400, 401, 403):
-                    raise ApiError(f"{path}: {last}".replace(key, "<KEY>"))
+                    e2 = ApiError(f"{path}: {last}".replace(key, "<KEY>"))
+                    e2.fatal = e.code != 400
+                    raise e2
             except (OSError, ValueError) as e:
                 last = f"{type(e).__name__} {e}"
         else:
@@ -109,26 +111,48 @@ def num(v):
 
 
 def many(fn, xs):
-    with ThreadPoolExecutor(4) as ex:
-        return list(ex.map(fn, xs))
+    """여러 건을 나눠 부른다. 서버가 자주 끊으므로 실패한 건은 한 번 더 부르고, 그래도 안 되면 None으로 남긴다."""
+    out, left = [None] * len(xs), list(range(len(xs)))
+    for turn in range(2):
+        got, bad, last = 0, [], None
+        with ThreadPoolExecutor(6) as ex:
+            futs = [(i, ex.submit(fn, xs[i])) for i in left]
+            for i, f in futs:
+                try:
+                    out[i], got = f.result(), got + 1
+                except ApiError as e:
+                    bad.append(i)
+                    last = e
+                    if e.fatal or (not turn and not got and len(bad) >= 12):      # 키 문제이거나 서버가 아예 안 되면 더 부르지 않는다
+                        ex.shutdown(wait=False, cancel_futures=True)
+                        raise
+        left = bad
+        if not left:
+            break
+        print(f"  {len(xs)}건 중 {len(left)}건 실패{', 다시 시도' if not turn else ''}: {last}"[:300])
+    if len(left) == len(xs) and xs:
+        raise last
+    return out
 
 
-def power(sites, probe=False):
+def power(sites, probe=False, old=None):
     done = {}
     for s in sites:
         if s.get("code") and s["stage"] == "준공":
             done.setdefault(s["code"], s)
     ms = months(14, 2)      # 사용량은 두세 달 늦게 올라온다
-    jobs = [(c, m) for c in (list(done)[:3] if probe else done) for m in (ms[-6:-4] if probe else ms)]
+    have = {i["code"]: {m: v for m, v in i["m"].items() if m in ms} for i in (old or {}).get("items", [])}
+    fresh = set(ms[-3:])     # 최근 석 달은 값이 바뀔 수 있어 다시 받는다
+    jobs = [(c, m) for c in (list(done)[:3] if probe else done) for m in (ms[-6:-4] if probe else ms) if m in fresh or m not in have.get(c, {})]
 
     def one(job):
         code, m = job
         a, b, bun, ji = code.split("-")
         return rows(POWER, _type="json", sigunguCd=a, bjdongCd=b, bun=bun, ji=ji, useYm=m)
 
-    use = defaultdict(dict)
+    use = defaultdict(dict, {} if probe else have)
     for (code, m), got in zip(jobs, many(one, jobs)):
-        v = [num(r.get("useQty")) for r in got]
+        v = [num(r.get("useQty")) for r in got or []]
         v = [x for x in v if x is not None]
         if v:
             use[code][m] = round(sum(v))
@@ -141,7 +165,7 @@ def power(sites, probe=False):
     return {"months": ms, "asked": len(done), "items": items}
 
 
-def trades(sites, probe=False):
+def trades(sites, probe=False, old=None):
     areas = {}
     for s in sites:
         if s.get("code"):
@@ -150,12 +174,15 @@ def trades(sites, probe=False):
     jobs = [(a, m) for a in (["41273"] if probe else areas) for m in (ms[-4:-2] if probe else ms)]
     got = many(lambda j: rows(TRADES, LAWD_CD=j[0], DEAL_YMD=j[1]), jobs)
     if probe:
-        r = [x for g in got for x in g]
+        r = [x for g in got for x in g or []]
         print("  공장 · 창고 거래:", len(r), "건", {k: v for k, v in (r[0] if r else {}).items() if k in ("umdNm", "buildingUse", "landUse", "dealAmount", "buildingAr", "plottageAr", "dealYear", "dealMonth")})
         return None
     since = today() - datetime.timedelta(days=365)
-    by = defaultdict(list)
+    miss = Counter(a for (a, _), g in zip(jobs, got) if g is None)
+    by, lost, prev = defaultdict(list), {a for a, n in miss.items() if n > 2}, {i["code"]: i for i in (old or {}).get("items", [])}
     for (area, _), g in zip(jobs, got):
+        if area in lost or g is None:
+            continue
         for r in g:
             amt, bld, plot = num(r.get("dealAmount")), num(r.get("buildingAr")), num(r.get("plottageAr"))
             try:
@@ -169,11 +196,15 @@ def trades(sites, probe=False):
                              "use": r.get("buildingUse"), "kind": r.get("buildingType")})
     items = []
     for a, name in areas.items():
+        if a in lost:        # 세 달 이상 못 받은 지역은 지난번 값을 쓰고, 없으면 뺀다
+            if a in prev:
+                items.append(prev[a])
+            continue
         t = by.get(a, [])
         whole = [x for x in t if x["kind"] != "집합" and x["plot"]]      # 땅까지 통째로 판 거래
         unit = [x["amt"] / x["plot"] for x in whole]
         big = max(t, key=lambda x: x["amt"], default=None)
-        items.append({"code": a, "name": name, "n": len(t), "land_n": len(whole),
+        items.append({"code": a, "name": name, "n": len(t), "land_n": len(whole), **({"miss": miss[a]} if miss[a] else {}),
                       "land": round(statistics.median(unit), 1) if len(unit) >= 3 else None,      # 만원/㎡, 3건 미만이면 비움
                       "sum": round(sum(x["amt"] for x in t)),
                       "top": big and {k: big[k] for k in ("d", "amt", "dong", "bld", "plot", "use")}})
@@ -212,7 +243,7 @@ def smp(_, probe=False, old=None):
     return {"days": keep}
 
 
-def zone(sites, probe=False):
+def zone(sites, probe=False, old=None):
     """대장에 적힌 지역지구 가운데 실제 용도지역만 골라 sites.json의 zone을 고친다."""
     todo = [s for s in sites if s.get("code") and not REAL.search(s.get("zone") or "")]
     todo = todo[:3] if probe else todo
@@ -225,7 +256,7 @@ def zone(sites, probe=False):
         names = [str(r.get(k) or "").strip() for r in mine for k in ("jijiguCdNm", "etcJijigu")]
         return next((n for n in names if REAL.search(n)), None), names[:6]
 
-    out = many(one, todo)
+    out = [z or (None, []) for z in many(one, todo)] if todo else []
     if probe:
         print("  용도지역:", [(s["name"], s["zone"], *z) for s, z in zip(todo, out)])
         return None
@@ -249,12 +280,14 @@ def main():
     data = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     ok = 0
     for k in a.kinds or fns:
+        t0 = time.time()
         try:
-            got = fns[k](sites, a.probe, data.get(k)) if k == "smp" else fns[k](sites, a.probe)
+            got = fns[k](sites, a.probe, data.get(k))
         except ApiError as e:
             print(f"  {k} 실패, 기존 값 유지: {e}")
             continue
         ok += 1
+        print(f"  {k} {time.time() - t0:.0f}초")
         if got:
             data[k] = {"updated": today().isoformat(), **got}
             print(f"  {k} 저장: {len(got.get('items') or got.get('days'))}건")

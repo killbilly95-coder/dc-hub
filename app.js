@@ -554,7 +554,7 @@ function renderMarket() {
     const rows = T.items.filter(i => i.land).sort((a, b) => b.land - a.land), mx = Math.max(...rows.map(i => i.land)); let n = 10;
     const draw = () => { $('trB').innerHTML = rows.slice(0, n).map(i => `<div class="rw"><span><b>${esc(i.name)}</b> <span class="small mut">${i.land_n}건</span></span><div class="br"><i style="width:${i.land / mx * 100}%"></i><span>${fmt(i.land)}만원/㎡</span></div></div>`).join(''); $('trMore').hidden = n >= rows.length; $('trMore').textContent = `${rows.length - n}곳 더 보기`; };
     $('trMore').onclick = () => { n = 999; draw(); }; draw();
-    $('trNote').textContent = `${T.from} ~ ${T.to} 신고된 거래 중 땅과 건물을 통째로 판 건의 거래금액 ÷ 대지면적 중위값(건물값 포함). 해제 · 지분 거래와 3건 미만 지역은 뺐습니다.`;
+    $('trNote').textContent = `${T.from} ~ ${T.to} 신고된 거래 중 땅과 건물을 통째로 판 건의 거래금액 ÷ 대지면적 중위값(건물값 포함). 해제 · 지분 거래와 3건 미만 지역은 뺐습니다.${rows.some(i => i.miss) ? ' 자료를 못 받은 달(최대 두 달)이 빠진 지역도 있습니다.' : ''}`;
     $('trCard').hidden = !rows.length;
   }
   if (Q?.days?.length) {
@@ -667,7 +667,8 @@ function draw1(o, rt, miss) {
   if (z === 'ok') good.push(`용도지역 ${zone}`); if (z === 'no') bad.push(`용도지역 ${zone}`);
   if (P.own) (free.length ? good : bad).push(free.length ? `관할 345kV 변전소 여유 있음(${free.map(x => `${x.name} ${fmt(x.mw)}MW`).join(', ')})` : '관할 345kV 변전소 남은 여유 없음');
   else if (P.list.length && !free.length) bad.push('가까운 345kV 변전소 세 곳 모두 남은 여유 없음');
-  if (mw) (mw < 10 ? good : bad).push(mw < 10 ? `수전용량 ${mw}MW로 전력계통영향평가 기준(10MW) 미만` : `수전용량 ${mw}MW, 전력계통영향평가 대상${cap ? '(수도권 75점 이상 통과)' : ''}`);
+  const begun = s && s.stage !== '착공 전' && !$('sMw').value;      // 이미 착공한 곳은 평가 시행 전 사업일 수 있다
+  if (mw && !(begun && mw >= 10)) (mw < 10 ? good : bad).push(mw < 10 ? `수전용량 ${mw}MW로 전력계통영향평가 기준(10MW) 미만` : `수전용량 ${mw}MW, 전력계통영향평가 대상${cap ? '(수도권 75점 이상 통과)' : ''}`);
   if (rt && !rt.known) (rt.m <= 1000 && !rt.hit.length ? good : rt.hit.length || rt.m > 3000 ? bad : []).push(rt.m <= 1000 && !rt.hit.length ? `154kV 변전소 1km 안(${rt.s})` : `인입경로 추정 ${(rt.m / 1000).toFixed(1)}km${rt.hit.length ? `, 경로 가까이 학교 · 요양시설 ${rt.hit.length}곳` : ''}`);
   if (rt?.known) bad.push(`보도된 인입경로 ${rt.s}변전소에서 약 ${rt.m / 1000}km`);
   const li = xs => xs.length ? `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="small mut">없음</p>';
@@ -680,7 +681,7 @@ function draw1(o, rt, miss) {
       ${c('반경 500m', known ? aroundHtml({...o, route: null}) : '<p class="small mut">확인 전</p>')}
       ${c('인입경로', rt ? `<p class="small"><b>${esc(rt.s)}변전소에서 약 ${(rt.m / 1000).toFixed(1)}km</b> <span class="mut">${rt.known ? '보도된 경로' : rt.by ? '입력한 경로 기준' : '직선 추정'}</span></p>${rt.hit ? `<div class="small"><b>경로 200m 안 학교${o.care ? ' · 요양시설' : ''}</b>${facil(rt.hit, h => `<li>${esc(h[0])} <span class="mut">${esc(h[1])}</span></li>`, '없음')}</div>` : ''}<p class="small mut">실제 선로는 도로를 따라 돌아가고 다른 변전소에서 올 수 있습니다. 위 칸에서 변전소와 경유 지점을 바꾸면 다시 계산합니다.</p>` : '<p class="small mut">확인 전</p>')}
       ${c('345kV 변전소 여유', P.list.length ? `<p class="small mut">${P.own ? '관할 변전소' : '관할 정보 없음, 가까운 순(직선거리)'}</p><ul class="small">${P.list.map(x => `<li>${esc(x.name)} ${x.mw ? `<b class="g">${fmt(x.mw)}MW</b>` : '<b class="lo">여유 없음</b>'}${x.km != null && !P.own ? ` <span class="mut">${fmt(x.km)}km</span>` : ''}</li>`).join('')}</ul><p class="small mut">기준 ${esc(M.power.headroomUpdated)}. 실제 공급은 한전 검토로 정해집니다.</p>` : '<p class="small mut">정보 없음</p>')}
-      ${c('전력계통영향평가', mw ? `<p class="small"><b>${mw >= 10 ? '대상' : '대상 아님'}</b> <span class="mut">수전용량 ${mw}MW, 기준 10MW 이상</span></p>${mw >= 10 && cap ? '<p class="small">수도권 데이터센터는 75점 이상이어야 통과합니다.</p>' : ''}` : '<p class="small mut">위 칸에 수전용량을 넣으면 판정합니다(10MW 이상 대상).</p>')}
+      ${c('전력계통영향평가', mw ? `<p class="small"><b>${mw < 10 ? '대상 아님' : begun ? '이미 착공해 대상 여부 확인 필요' : '대상'}</b> <span class="mut">수전용량 ${mw}MW, 기준 10MW 이상</span></p>${mw >= 10 && cap && !begun ? '<p class="small">수도권 데이터센터는 75점 이상이어야 통과합니다.</p>' : ''}` : '<p class="small mut">위 칸에 수전용량을 넣으면 판정합니다(10MW 이상 대상).</p>')}
       ${c('용도지역', zone ? `<p class="small"><b>${esc(zone)}</b> <span class="mut">${$('sZone').value ? '입력한 값' : '인허가 대장'}</span></p>` : `<p class="small mut">위 칸에서 골라 주세요. <a href="https://www.eum.go.kr" target="_blank" rel="noopener">토지이음에서 확인</a></p>`)}
       ${c(o.exact ? '3km 안 데이터센터' : '같은 동 데이터센터', near.length ? `<p class="small"><b>${near.length}곳</b></p><ul class="small">${near.slice(0, 6).map(n => `<li><a href="#list" data-go="${esc(n.x.id)}">${esc(n.x.name)}</a> <span class="mut">${esc(n.x.stage)}${n.km != null && o.exact ? ` · ${n.rough ? '약 ' : ''}${fmt(n.km, 1)}km` : ''}${capOf(n.x) != null ? ` · ${n.x.capMw == null ? 'IT ' : ''}${fmt(capOf(n.x), capOf(n.x) % 1 ? 1 : 0)}MW` : ''}</span></li>`).join('')}</ul>${near.length > 6 ? `<p class="small mut">외 ${near.length - 6}곳</p>` : ''}` : '<p class="small">없음</p>')}
       ${c('공장 · 창고 실거래가', tr ? `<p class="small"><b>${tr.land ? `${fmt(tr.land)}만원/㎡` : '단가 계산 어려움(3건 미만)'}</b> <span class="mut">${esc(tr.name)} 최근 1년 ${tr.n}건, 대지면적당 중위값</span></p>` : '<p class="small mut">정보 없음</p>')}
