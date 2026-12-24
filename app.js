@@ -39,6 +39,7 @@ async function load() {
   [S, M, G, R] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json')]);
   const pu = String(M.permits.updated || ''); $('upd').textContent = `인허가 기준 ${pu.length === 8 ? `${pu.slice(0, 4)}-${pu.slice(4, 6)}-${pu.slice(6)}` : M.built}`;
   renderHero(); renderMapBase(); renderTrend(); renderDur(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
+  get('data/reports.json').then(renderReports).catch(() => {});   // 없어도 나머지 화면은 그대로
 }
 
 /* ---------- 요약 ---------- */
@@ -486,6 +487,18 @@ function renderNews() {
   $('newsMore').hidden = newsN >= M.news.length;
 }
 $('newsMore').onclick = () => { newsN += 20; renderNews(); };
+function renderReports(d) {
+  const from = new Date(Date.parse(today) - 30 * 864e5).toISOString().slice(0, 10), isNew = r => (r.seen || r.d || '') >= from;
+  let n = 5;
+  const draw = () => {
+    $('rpt').innerHTML = d.items.slice(0, n).map(r => `<li><a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a>${isNew(r) ? '<span class="tag new">새 리포트</span>' : ''}<div class="small mut">${esc(r.p)} · ${r.d ? esc(r.d) : '발행일 미확인'}${r.f ? ` · <a class="pdf" href="${esc(r.f)}" target="_blank" rel="noopener" aria-label="${esc(r.t)} PDF">PDF 받기</a>` : ''}</div></li>`).join('');
+    $('rptMore').hidden = n >= d.items.length; $('rptMore').textContent = `${d.items.length - n}건 더 보기`;
+  };
+  $('rptMore').onclick = () => { n = 999; draw(); };
+  const c = Object.values(d.checked || {}).sort();
+  $('rptNote').textContent = `세빌스 · 쿠시먼은 매주 월요일 확인${c.length ? ` (최근 ${c[c.length - 1]})` : ''}, CBRE는 직접 추가`;
+  $('reports').hidden = !d.items.length; draw();
+}
 
 const seen = new Map(), nav = [...document.querySelectorAll('.top nav a, .tabs a')];
 const io = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target.id, e.isIntersecting)); const on = [...document.querySelectorAll('main section')].map(x => x.id).find(id => seen.get(id)); if (on) nav.forEach(a => a.classList.toggle('on', a.hash === '#' + on)); }, {rootMargin: '-90px 0px -55% 0px'});

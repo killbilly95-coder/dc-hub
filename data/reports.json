@@ -1,0 +1,83 @@
+{
+ "checked": {
+  "세빌스": "2026-12-24",
+  "쿠시먼앤드웨이크필드": "2026-12-24"
+ },
+ "items": [
+  {
+   "t": "아시아 태평양 데이터센터 투자 현황 2026 (영문)",
+   "p": "쿠시먼앤드웨이크필드",
+   "d": "2026-08-23",
+   "u": "https://www.cushmanwakefield.com/en/insights/apac-data-centre-investment-landscape",
+   "f": null
+  },
+  {
+   "t": "APAC 데이터센터 업데이트 2026년 상반기 (영문)",
+   "p": "쿠시먼앤드웨이크필드",
+   "d": "2026-07-30",
+   "u": "https://www.cushmanwakefield.com/en/singapore/insights/apac-data-centre-update",
+   "f": null
+  },
+  {
+   "t": "한국 데이터센터 투자: 공급 제약이 만드는 희소성 프리미엄과 Exit 가능성 진단",
+   "p": "CBRE",
+   "d": "2026-07-13",
+   "u": "https://www.cbrekorea.com/insights/reports/korea-data-center-investment",
+   "f": null
+  },
+  {
+   "t": "서울 데이터센터 시장 보고서 2025년 하반기",
+   "p": "쿠시먼앤드웨이크필드",
+   "d": "2026-03-03",
+   "per": "2025-12",
+   "u": "https://www.cushmanwakefield.com/ko-kr/south-korea/insights/seoul-data-center-marketbeat-report",
+   "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2025/q4/apac-and-gc/2025-h2-korea-data-center-market-report_kor.pdf?rev=7814bee83ddc4cf8b5a32e4aebcf2f9f"
+  },
+  {
+   "t": "한국 데이터센터 시장 - 2025년 상반기",
+   "p": "세빌스",
+   "d": "2025-06-19",
+   "u": "https://www.savills.co.kr/research_articles/166316/222899-0",
+   "f": "https://pdf.savills.asia/asia-pacific-research/asia-pacific-research/acr---ko-datactr-1h-2025-k-reformatted.pdf"
+  },
+  {
+   "t": "서울 데이터센터 시장 보고서 2025년 상반기",
+   "p": "쿠시먼앤드웨이크필드",
+   "d": null,
+   "per": "2025-06",
+   "u": "https://www.cushmanwakefield.com/ko-kr/south-korea/insights/seoul-data-center-marketbeat-report",
+   "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2025/q2/apac-and-gc/korea---data-center-1h-2025-kor_fin_.pdf?rev=74fcbdc81c7640fc8de97a6afd3d49d8"
+  },
+  {
+   "t": "서울 데이터센터 시장 보고서 2024년 하반기",
+   "p": "쿠시먼앤드웨이크필드",
+   "d": null,
+   "per": "2024-12",
+   "u": "https://www.cushmanwakefield.com/ko-kr/south-korea/insights/seoul-data-center-marketbeat-report",
+   "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2024/q4/apac-and-gc/south-korea-2024-h2-data-center_kor.pdf?rev=b1fc5e4efc4b48098ad306fa8ffea14d"
+  },
+  {
+   "t": "서울 데이터센터 시장 보고서 2024년 상반기",
+   "p": "쿠시먼앤드웨이크필드",
+   "d": null,
+   "per": "2024-06",
+   "u": "https://www.cushmanwakefield.com/ko-kr/south-korea/insights/seoul-data-center-marketbeat-report",
+   "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2024/q2/apac-and-gc/korea-data-center-1h-2024-dc_kor.pdf?rev=b7989e5a04e14fa5bb2110de6f986fb1"
+  },
+  {
+   "t": "2024 한국 데이터센터 시장",
+   "p": "세빌스",
+   "d": "2024-04-08",
+   "u": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf",
+   "f": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf"
+  },
+  {
+   "t": "서울 데이터센터 시장 보고서 2023년 하반기",
+   "p": "쿠시먼앤드웨이크필드",
+   "d": null,
+   "per": "2023-12",
+   "u": "https://www.cushmanwakefield.com/ko-kr/south-korea/insights/seoul-data-center-marketbeat-report",
+   "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2023/q4/apac-and-gc/korea-data-center-2h-2023_kor.pdf?rev=7aba3ed929eb4fef924b8b269befc6bf"
+  }
+ ]
+}

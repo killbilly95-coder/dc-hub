@@ -12,10 +12,12 @@
 | `data/meta.json` | 정보통신업 사용량 · 전력자립도 · 변전소 여유 · 제도 · 특구 · 기사 |
 | `data/map.json` | 시 · 도 경계 SVG 경로 |
 | `data/grid.json` | 계통 대기 지표(전력계통영향평가 단계별 통과, 대기 물량, 심사 기준). **손으로 고치는 파일** |
+| `data/reports.json` | 데이터센터 리포트 목록(제목 · 발행처 · 발행일 · 원문 링크). 파일은 저장하지 않고 발행처로 연결 |
 | `tools/import_seed.py` | 초기 시드 → 위 data 형식 변환(한 번만, 공개 저장소에는 없음) |
 | `tools/export_public.py` | 공개 저장소용 폴더 만들기(공개 저장소에는 없음) |
 | `tools/build_map.py` | 경계 GeoJSON → `data/map.json` |
 | `collectors/permits.py` | 건축HUB 인허가 API로 새 건 추가 · 날짜 갱신(**미검증**) |
+| `collectors/reports.py` | 세빌스 · 쿠시먼 페이지에서 새 데이터센터 리포트를 찾아 `data/reports.json`에 추가. CBRE는 자동 접속을 받지 않아 손으로 추가 |
 | `collectors/news.py` | **자동 실행 안 함.** Google 뉴스 RSS는 이용 조건상 개인 피드 리더 용도만 허용해 공개 사이트에 쓰지 않는다. 다른 출처로 바꿀 것 |
 
 ## 로컬에서 보기
@@ -37,6 +39,7 @@ python3 collectors/permits.py --refresh --scan    # 이미 사업장이 있는 �
 
 - GitHub에서는 Actions → "사이트 배포와 데이터 갱신" → Run workflow로 같은 일을 한다. 키는 저장소 Secrets의 `DATA_GO_KR_KEY`에만 둔다.
 - 매주 월요일 05:23(한국 시각)에 자동으로 돌아 인허가를 받는다. `--probe`가 정상일 때만 `--refresh --scan`을 하고, 실패하면 데이터를 바꾸지 않는다.
+- 같은 시각에 리포트 목록도 확인한다. 인허가와 따로 저장하므로 한쪽이 실패해도 다른 쪽은 반영된다.
 - `permits.py`의 요청주소와 항목 이름은 공개 라이브러리 PublicDataReader와 대조했고, 로직은 가짜 응답으로 시험했다.
   2026-12-24에 GitHub Actions에서 `--probe`로 실제 응답을 확인했다(항목 이름 · 날짜 일치).
 - 호출이 끝내 실패하면 파일을 바꾸지 않고 멈춘다.
