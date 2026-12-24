@@ -45,7 +45,7 @@
       for (let i = 0; i < 2; i++) {
         const t = await login(), d = await get(path, {...params, accessToken: t}), c = String(d.errCd ?? '0');
         if (c === '0') return d.features || d.result || [];
-        if (c === '-100') return [];                 // 결과 없음
+        if (c === '-100' || (c === '-200' && path.startsWith('addr/'))) return [];     // 결과 없음, 읽을 수 없는 주소
         if (c === '-401' && !i) { token = null; continue; }
         const e = new Error(hide(`SGIS ${path}: ${c} ${d.errMsg}`)); e.code = c; throw e;
       }
