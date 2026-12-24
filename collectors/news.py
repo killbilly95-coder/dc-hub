@@ -1,12 +1,9 @@
-"""사업장별 관련 기사 + 최근 데이터센터 기사 → data/sites.json, data/meta.json (아직 실제로 돌려 보지 않음).
+"""최근 데이터센터 기사 → data/meta.json. --sites를 주면 사업장별 관련 기사도 → data/sites.json.
 
-Google 뉴스 RSS(키 필요 없음)를 쓴다.
-  - 사업장: "<건물명 핵심어> <시군구> 데이터센터"로 검색해, 제목에 '데이터센터'와
-    이름 또는 지역이 함께 나오는 기사만 붙인다(확신 없으면 비워 둔다)
-  - 최근 기사: 고정 검색어 몇 개로 받아 meta.json의 news를 새로 쓴다
-사용: python3 collectors/news.py
+Google 뉴스 RSS(키 필요 없음)를 쓴다. 제목에 '데이터센터'가 있는 기사만, 같은 제목은 한 번만 싣는다.
+기사가 20건도 안 모이면 파일을 바꾸지 않고 멈춘다.
 """
-import json, pathlib, re, time, urllib.parse, urllib.request
+import argparse, json, pathlib, re, sys, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
@@ -15,12 +12,15 @@ SITES, META = ROOT / "data" / "sites.json", ROOT / "data" / "meta.json"
 QUERIES = ["데이터센터 건축허가 OR 인허가", "데이터센터 착공", "데이터센터 준공", "AI 데이터센터 전력", "데이터센터 수전 MW"]
 STOP = {"데이터센터", "센터", "신축", "공사", "증축", "대수선", "용도변경", "주식회사", "㈜"}
 
+NOTICE = set()
+
 
 def rss(q):
     url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q, "hl": "ko", "gl": "KR", "ceid": "KR:ko"})
     req = urllib.request.Request(url, headers={"User-Agent": "dc-hub-collector"})
     with urllib.request.urlopen(req, timeout=30) as r:
         root = ET.fromstring(r.read())
+    NOTICE.add(root.findtext("channel/copyright") or "")
     out = []
     for it in root.iter("item"):
         t = it.findtext("title") or ""
@@ -39,6 +39,29 @@ def tokens(name):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sites", action="store_true", help="사업장별 기사도 찾는다. 다른 사업장 기사가 섞일 수 있어 사람이 확인할 때만 쓴다")
+    a = ap.parse_args()
+    pool = {}
+    for q in QUERIES:
+        for n in rss(q):
+            if "데이터센터" in n["t"].replace(" ", "") and n["d"]:
+                pool.setdefault(re.sub(r"\W", "", n["t"]), n)
+        time.sleep(1)
+    if len(pool) < 20:
+        sys.exit(f"중단(파일 안 바꿈): 기사가 {len(pool)}건뿐이라 응답이 잘못됐을 수 있음")
+    if a.sites:
+        site_news()
+    meta = json.loads(META.read_text(encoding="utf-8"))
+    meta["news"] = sorted(pool.values(), key=lambda n: n["d"], reverse=True)[:80]
+    META.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("최근 기사", len(meta["news"]), "건:", meta["news"][-1]["d"], "~", meta["news"][0]["d"])
+    print("RSS 이용 조건:", NOTICE)
+    for n in meta["news"][:12]:
+        print("  ", n["d"], n["o"], "|", n["t"])
+
+
+def site_news():
     sites = json.loads(SITES.read_text(encoding="utf-8"))
     for s in sites:
         toks = tokens(s["name"])
@@ -55,16 +78,6 @@ def main():
         s["news"] = (s.get("news", []) + [n for n in keep if n["u"] not in seen])[:6]
         time.sleep(1)
     SITES.write_text("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in sites) + "\n]\n", encoding="utf-8")
-
-    meta = json.loads(META.read_text(encoding="utf-8"))
-    pool = {}
-    for q in QUERIES:
-        for n in rss(q):
-            pool.setdefault(n["u"], n)
-        time.sleep(1)
-    meta["news"] = sorted(pool.values(), key=lambda n: n["d"], reverse=True)[:80]
-    META.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print("기사 갱신 완료:", len(meta["news"]), "건")
 
 
 if __name__ == "__main__":

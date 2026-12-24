@@ -16,7 +16,7 @@
 | `tools/export_public.py` | 공개 저장소용 폴더 만들기(공개 저장소에는 없음) |
 | `tools/build_map.py` | 경계 GeoJSON → `data/map.json` |
 | `collectors/permits.py` | 건축HUB 인허가 API로 새 건 추가 · 날짜 갱신(**미검증**) |
-| `collectors/news.py` | Google 뉴스 RSS로 사업장별 기사 · 최근 기사 갱신(**미검증**) |
+| `collectors/news.py` | Google 뉴스 RSS로 최근 기사 갱신. `--sites`는 사업장별 기사까지(다른 사업장 기사가 섞일 수 있어 직접 확인할 때만) |
 
 ## 로컬에서 보기
 
@@ -37,9 +37,9 @@ python3 collectors/news.py
 ```
 
 - GitHub에서는 Actions → "사이트 배포와 데이터 갱신" → Run workflow로 같은 일을 한다. 키는 저장소 Secrets의 `DATA_GO_KR_KEY`에만 둔다.
-- 매주 월요일 05:23(한국 시각)에 자동으로 돈다. `--probe`가 정상일 때만 `--refresh --scan`을 하고, 실패하면 데이터를 바꾸지 않는다.
+- 매주 월요일 05:23(한국 시각)에 자동으로 돌아 최근 기사와 인허가를 받는다. `--probe`가 정상일 때만 `--refresh --scan`을 하고, 실패하면 데이터를 바꾸지 않는다.
 - `permits.py`의 요청주소와 항목 이름은 공개 라이브러리 PublicDataReader와 대조했고, 로직은 가짜 응답으로 시험했다.
-  **실제 API 응답으로는 아직 확인하지 못했다.** `--probe`가 '정상'으로 끝나는지 먼저 볼 것.
+  2026-12-24에 GitHub Actions에서 `--probe`로 실제 응답을 확인했다(항목 이름 · 날짜 일치).
 - 호출이 끝내 실패하면 파일을 바꾸지 않고 멈춘다.
 - `--scan`은 이미 사업장이 있는 법정동만 훑는다. 전국을 보려면 행정안전부 법정동코드 CSV를 `--bjdong`으로 준다.
 - 새로 잡힌 건은 좌표가 비어 지도에 안 뜸. 카카오 로컬 API(주소 → 좌표) 등으로 `lon`, `lat`을 채우면 됨(아직 없음).

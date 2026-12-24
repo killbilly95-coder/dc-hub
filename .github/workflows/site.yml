@@ -10,12 +10,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "probe=접속 확인만, refresh=기존 사업장 날짜, scan=날짜와 새 사업장"
+        description: "probe=접속 확인만, refresh=기존 사업장 날짜, scan=날짜와 새 사업장, news=최근 기사"
         type: choice
-        options: [probe, refresh, scan]
+        options: [probe, refresh, scan, news]
         default: probe
 concurrency:
-  group: site
+  group: site-${{ github.ref }}
 jobs:
   collect:
     if: github.event_name != 'push'
@@ -27,7 +27,12 @@ jobs:
       MODE: ${{ inputs.mode || 'weekly' }}
     steps:
       - uses: actions/checkout@v4
+      - name: 최근 기사 받기
+        if: env.MODE == 'weekly' || env.MODE == 'news'
+        continue-on-error: ${{ inputs.mode != 'news' }}
+        run: python3 collectors/news.py
       - name: 인허가 데이터 받기
+        if: env.MODE != 'news'
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: |
