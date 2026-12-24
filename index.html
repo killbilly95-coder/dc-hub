@@ -4,301 +4,280 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DC 허브</title>
-<meta name="claude:search" content="국내 데이터센터 건축 인허가(허가·착공·준공), 확인된 전력 용량, 권역별 준공 예정 물량, 345kV 변전소 공급 여유, 전력계통영향평가 대기 · 승인 현황, 정보통신업 전력 사용량, 관련 제도와 기사를 한 화면에 모은 개인용 데이터센터 현황판. 지도와 목록을 같은 필터로 걸러 보고, 관심 사업장에 별표와 메모를 남기고, 목록을 CSV로 복사할 수 있다. 에메랄드와 연분홍 블록으로 나눈 대시보드 형태.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<meta name="claude:search" content="국내 데이터센터 건축 인허가(허가·착공·준공), 확인된 전력 용량, 권역별 준공 예정 물량, 장기 미착공 사업장, 345kV 변전소 공급 여유, 전력계통영향평가 대기 · 승인 현황, 정보통신업 전력 사용량, 관련 제도와 기사를 한 화면에 모은 데이터센터 현황판. 목록을 걸러 보고, 관심 사업장에 별표와 메모를 남기고, 엑셀에 붙여 넣을 수 있다. 흰 바탕에 파란색 카드로 구성한 대시보드.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0f0d,#eaf3ee);--mut:light-dark(#4d5752,#9fb3a8);
-  --line:light-dark(#d9dfdb,#1d3a2d);--soft:light-dark(#f3f6f4,#0a2218);
-  --em:#00a86b;--em-ink:light-dark(#006b44,#3fd39a);--emb:light-dark(#00a86b,#00744a);--on-em:#ffffff;
-  --pk:light-dark(#ffd6e0,#3b1e28);--pk-ink:light-dark(#7a2338,#ffc2d1);
-  --s0:light-dark(#ffffff,#04140d);--s1:light-dark(#00a86b,#2fc488);--s2:light-dark(#0b0f0d,#eaf3ee);
-  --bar1:light-dark(#9fdcc3,#1f6b4b);--bar2:light-dark(#00a86b,#2fc488);--bar3:light-dark(#0b0f0d,#d7efe2);
-  --warn:light-dark(#b3261e,#ff8a80);
-  --font:"Schibsted Grotesk","Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;
+  --bg:#fff;--ink:#111827;--mut:#5b6472;--line:#e6e9ef;--soft:#f5f7fa;
+  --b1:#a9c4fa;--b2:#2f6bed;--b3:#142d69;--tint:#eef3fe;--bink:#1f57d0;
+  --up:#d92b3a;--upbg:#fde8ea;--ok:#1d7d4f;--warn:#cf2e3c;
+  --sh:0 1px 2px rgba(17,24,39,.04),0 6px 20px rgba(17,24,39,.05);
+  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:64px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);overflow-x:clip;font-feature-settings:"tnum";word-break:keep-all;overflow-wrap:break-word}
-a{color:inherit}
-h1,h2,h3{font-weight:800;line-height:1.08;margin:0;letter-spacing:-.01em}
-h2{font-size:clamp(26px,3.4vw,38px)}
-h3{font-size:19px}
+html{scroll-padding-top:84px;scroll-behavior:smooth;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--font);overflow-x:clip;font-feature-settings:"tnum";word-break:keep-all;overflow-wrap:break-word}
+a{color:inherit;text-underline-offset:3px}
+h1,h2,h3,h4{margin:0;line-height:1.3;letter-spacing:-.02em;font-weight:700}
+h1{font-size:clamp(26px,3.2vw,38px);font-weight:800}
+h2{font-size:clamp(20px,2vw,24px);display:flex;align-items:center;gap:10px}
+h2::before{content:"";flex:none;width:10px;height:10px;border-radius:3px;background:var(--b2)}
+h3{font-size:16px}h4{font-size:14px}
 p{margin:.4em 0}
 button,select,input,textarea{font:inherit;color:inherit}
-button,select,input[type=search]{min-height:44px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);padding:0 14px;font-size:16px}
+button,select,input[type=search]{min-height:38px;border-radius:99px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-size:14px}
 button{cursor:pointer;font-weight:600}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-:focus-visible{outline:3px solid var(--em);outline-offset:2px}
-.wrap{max-width:1240px;margin:0 auto}
-.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(4vw,16px)}
+button:hover{background:var(--soft)}
+button[aria-pressed=true]{background:var(--b2);border-color:var(--b2);color:#fff}
+:focus-visible{outline:3px solid var(--b1);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:20px}
+.sec{padding-top:44px}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:16px}
+.sh span{font-size:13px;color:var(--mut)}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh);padding:20px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.two+.card,.card+.card,.card+.two,.two+.two{margin-top:16px}
+.two>.card{margin-top:0}
+.find{font-size:17px;font-weight:700;letter-spacing:-.015em;margin:0 0 4px}
 .scroll{overflow-x:auto}
-.mut{color:var(--mut)}
-.small{font-size:13px}
-nav.top{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);padding-inline:max(4vw,16px)}
-nav.top .wrap{display:flex;gap:6px;align-items:center;white-space:nowrap}
-nav.top b{font-size:18px;margin-right:12px}
-nav.top a{flex:none;text-decoration:none;padding:12px 10px;font-weight:600;font-size:15px;opacity:.85}
-nav.top a:hover{opacity:1;text-decoration:underline}
-#upd{margin-left:auto;font-size:13px;opacity:.75;padding-left:12px}
+.mut{color:var(--mut)}.small{font-size:13px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 0 14px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:99px;padding:3px;gap:2px;background:var(--bg)}
+.seg button{border:0;min-height:32px;padding:0 13px;background:none}
+.seg button[aria-pressed=true]{background:var(--b2)}
+.pill{display:inline-block;font-size:12px;font-weight:600;color:var(--mut);background:var(--soft);border-radius:99px;padding:2px 9px;white-space:nowrap}
+.pill.up{color:var(--up);background:var(--upbg)}.pill.dn{color:var(--bink);background:var(--tint)}
+.more{display:block;margin:14px auto 0}
 
-/* 첫 화면: 약상자처럼 세 칸 */
-.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);border-bottom:2px solid var(--ink)}
-.hero .l{background:var(--emb);color:var(--on-em);padding:clamp(24px,4vw,48px) max(4vw,16px);display:flex;flex-direction:column;gap:22px}
-.hero h1{font-size:clamp(32px,4.2vw,50px)}
-.hero .lede{font-size:17px;max-width:34em;opacity:.95}
-.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--on-em);border:2px solid var(--on-em);border-radius:4px}
-.kpi{background:var(--emb);padding:14px 16px}
-.kpi .v{font-size:clamp(28px,3.4vw,40px);font-weight:800;line-height:1}
-.kpi .v small{font-size:16px;font-weight:600;margin-left:3px}
-.kpi .k{font-size:14px;margin-top:6px;opacity:.95}
-.hero .r{background:var(--pk);padding:16px max(2vw,16px);display:flex;flex-direction:column;gap:10px;border-left:2px solid var(--ink)}
-.maptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.maptools button{background:transparent}
-.maptools button[aria-pressed=true]{background:var(--ink);color:var(--pk)}
-#map{width:100%;height:auto;display:block;max-height:78vh}
-#map .sido{fill:var(--bg);stroke:var(--ink);stroke-width:.6;stroke-linejoin:round}
-#map .dc{stroke:var(--ink);cursor:pointer}
-#map .dc.p{fill:var(--s0)}#map .dc.s{fill:var(--s1)}#map .dc.d{fill:var(--s2)}
-#map .dc.on{stroke:var(--pk-ink);stroke-width:2.5}
-#map .sub{fill:none;stroke:var(--pk-ink);stroke-width:1.4}
-#map .sub.zero{stroke-dasharray:2 2;opacity:.8}
-#map .zone{fill:var(--em);fill-opacity:.18;stroke:var(--em-ink);stroke-width:1.2;stroke-dasharray:3 2}
-#map text{font:600 9px var(--font);fill:var(--pk-ink);paint-order:stroke;stroke:var(--pk);stroke-width:3px}
-.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;align-items:center}
-.key i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink);vertical-align:-2px;margin-right:5px}
-.key i.sq{border-radius:2px;border-color:var(--pk-ink)}
+/* 머리 */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:2px;height:64px;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:800;letter-spacing:-.03em;margin-right:18px;text-decoration:none}
+.brand svg{width:26px;height:26px}
+.top nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.top nav a{flex:none;text-decoration:none;font-weight:600;padding:7px 14px;border-radius:99px}
+.top nav a:hover{background:var(--soft)}
+.top nav a.on{background:var(--b2);color:#fff}
+.head{background:var(--tint);padding-block:44px 36px}
+.head .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px}
+.head p{font-size:16px;color:#3d4656;margin:8px 0 0}
+#upd{background:var(--bg);border-radius:99px;padding:7px 15px;font-size:13px;font-weight:700;white-space:nowrap}
+.tabs{display:none}
 
-/* 추이 */
-.row2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:10px;overflow:hidden}
-.seg button{border:0;border-radius:0;min-height:42px}
-svg.chart{width:100%;display:block;overflow:visible}
-svg.chart text{font:13px var(--font);fill:var(--mut)}
-svg.chart .ax{stroke:var(--line)}
-svg.chart .b1{fill:var(--bar1)}svg.chart .b2{fill:var(--bar2)}svg.chart .b3{fill:var(--bar3)}
-svg.chart .ln{fill:none;stroke:var(--em-ink);stroke-width:2}
-svg.chart .ln2{fill:none;stroke:var(--ink);stroke-width:2}
-svg.chart .hx{stroke:var(--ink);stroke-width:1}
-svg.chart .hit{fill:transparent}
-.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}
+/* 요약 */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;overflow:hidden}
+.kpi{padding:24px;border-left:1px solid var(--line);display:flex;flex-direction:column}
+.kpi:first-child{border-left:0}
+.kpi .t{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;font-size:16px;font-weight:700}
+.kpi .v{font-size:40px;font-weight:800;letter-spacing:-.045em;line-height:1.1;margin:22px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.kpi .v small{font-size:16px;font-weight:600;letter-spacing:0;color:var(--mut);margin-left:3px}
+.kpi .v .pill{letter-spacing:0;line-height:1.7}
+.kpi .l{font-size:13px;color:var(--mut)}.kpi .l b{color:var(--ink);font-weight:600}
+.kpi .f{font-size:12px;color:var(--mut);margin-top:auto;padding-top:16px}
+.spark{display:flex;align-items:flex-end;gap:6px;height:38px;margin-top:10px}
+.spark i{flex:1;background:var(--b1);border-radius:2px 2px 0 0;min-height:2px}.spark i:last-child{background:var(--b2)}
+
+/* 추이 · 지도 */
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-left:auto}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.facts{border-top:2px solid var(--ink)}
-.facts div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.facts b{font-size:22px}
+svg.chart{width:100%;display:block;overflow:visible}
+svg.chart text{font:12px var(--font);fill:var(--mut)}
+svg.chart .ax{stroke:var(--line)}
+svg.chart .b1{fill:var(--b1)}svg.chart .b2{fill:var(--b2)}svg.chart .b3{fill:var(--b3)}
+svg.chart .ln{fill:none;stroke:var(--b2);stroke-width:2.2}
+svg.chart .hx{stroke:var(--ink)}svg.chart .hit{fill:transparent}
+.maph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.mapg{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px}
+#map{width:100%;height:auto;display:block}
+#map .sido{fill:#eceef3;stroke:#c3c9d4;stroke-width:.8;stroke-linejoin:round}
+#map .dc{stroke:#fff;cursor:pointer}
+#map .dc.p{fill:var(--b1)}#map .dc.s{fill:var(--b2)}#map .dc.d{fill:var(--b3)}
+#map .dc.on{stroke:var(--up)}
+#map .zone{fill:#12988a;stroke:#fff}
+#map .ins{fill:#fff;stroke:#c3c9d4;stroke-dasharray:3 3}
+#map text{font-weight:600;fill:#6b7484;paint-order:stroke;stroke:#fff;pointer-events:none}
+.lay{display:grid;gap:8px;align-content:start}
+.lay label{display:flex;gap:9px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.4;cursor:pointer}
+.lay input{accent-color:var(--b2);width:15px;height:15px;margin:0;flex:none}
+.lay small{display:block;font-size:12px;color:var(--mut)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}
+.dia{display:inline-block;width:8px;height:8px;background:#12988a;transform:rotate(45deg);margin:0 5px 1px 1px}
+.facts{margin-top:6px;font-size:13px}
+.facts div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)}
+
+/* 표 */
+.tcard{padding:0;overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:14px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+th{font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap;padding-block:11px}
+th:first-child,td:first-child{padding-left:18px}th:last-child,td:last-child{padding-right:18px}
+th button{all:unset;cursor:pointer}th button:hover{color:var(--ink)}th button:focus-visible{outline:3px solid var(--b1)}
+th[aria-sort=ascending] button,th[aria-sort=descending] button{color:var(--bink)}
+td.n,th.n{text-align:right}td.dt,td.num{white-space:nowrap}
+#tbl td:nth-child(4) small{white-space:nowrap}#tbl td:nth-child(5){max-width:190px}
+td small{display:block;font-size:12px;color:var(--mut);line-height:1.45}
+tr.r{cursor:pointer}tr.r:hover td{background:#fafbfd}tr.r.open td{background:var(--tint)}
+.nm{font-weight:700}
+.tag{display:inline-block;font-size:11px;font-weight:600;color:var(--mut);background:var(--soft);padding:1px 8px;border-radius:99px;margin-left:5px;white-space:nowrap}
+.g{color:var(--ok);font-weight:700}
+.st{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.st.p{background:#e9effc;color:#41598f}.st.s{background:var(--b2);color:#fff}.st.d{background:var(--b3);color:#fff}
+.star{all:unset;cursor:pointer;font-size:18px;line-height:1;padding:8px;margin:-8px;color:#a5adba}
+.star[aria-pressed=true]{color:var(--b2)}
+tr.det td{background:#f8faff;padding:20px}
+.det-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 28px;font-size:14px}
+.det-g ul{margin:4px 0;padding-left:18px}.det-g li{margin:3px 0}
+textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);font-size:16px;margin-top:4px}
+.lo{color:var(--warn)}
+#q{flex:1 1 200px;max-width:280px}
+#cnt{margin-left:auto;font-size:13px;color:var(--mut)}
 
 /* 준공 예정 */
-.pipeband{border-top:2px solid var(--ink)}
-.rng{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:4px 0 16px;font-size:15px}
-.rng input{flex:1 1 220px;max-width:420px;accent-color:var(--em);min-height:44px}
-.pm{min-width:540px;display:grid;gap:0}
-.pm .r{display:grid;grid-template-columns:6.5em repeat(var(--c),minmax(0,1fr));gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
-.pm .r.h{font-size:13px;color:var(--mut);border-bottom:2px solid var(--ink);align-items:end}
-.pm .r.t{border-top:2px solid var(--ink);border-bottom:0;font-weight:700}
-.pm .c{position:relative;height:30px;background:var(--soft);border-radius:3px;cursor:default}
-.pm .c i{position:absolute;left:0;top:0;bottom:0;background:var(--bar2);border-radius:3px}
-.pm .c.late i{background:var(--warn)}
-.pm .c.pre i{background:var(--bar1)}
-.pm .c b{position:absolute;left:8px;top:0;line-height:30px;font-size:14px;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
-.pm .c.z b{color:var(--mut);font-weight:400}
-.pm .r.t .c{background:transparent}
-.pm .r.t .c b{left:0;font-size:16px}
+.rng{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 12px;font-size:14px}
+.rng input{flex:1 1 200px;max-width:380px;accent-color:var(--b2);min-height:36px}
+.pm{min-width:540px}
+.pm .r{display:grid;grid-template-columns:76px repeat(var(--c),minmax(0,1fr));gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.pm .r.h{font-size:13px;color:var(--mut)}.pm .r.t{border-bottom:0;font-weight:700}
+.pm .c{position:relative;height:30px;background:var(--soft);border-radius:8px;overflow:hidden}
+.pm .c i{position:absolute;inset:0 auto 0 0;background:var(--b1);border-radius:8px}
+.pm .c.late i{background:#f6b9bf}.pm .c.pre i{background:#dbe5fb}
+.pm .c b{position:absolute;left:10px;line-height:30px;font-size:14px}
+.pm .c.z b{color:#98a1af;font-weight:400}
+.pm .r.t .c{background:none}
 
-#stallT .lv{font-weight:700;white-space:nowrap}
-#stallT .lv.a{color:var(--mut);font-weight:400}
-#stallT .lv.b,#stallT .lv.c{color:var(--warn)}
-#stall .br.lt i{background:var(--bar1)}#stall .br.md i{background:var(--bar2)}#stall .br.hi i{background:var(--warn)}#stall .br.hi span{color:var(--bg);text-shadow:none}
+/* 막대 줄 */
+.gr .rw{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.gr .rw:last-child{border-bottom:0}
+#gr .rw{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#gr .rw>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br{position:relative;height:24px;background:var(--soft);border-radius:7px;overflow:hidden}
+.br i{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--b1)}
+.br.b i{background:#bfe3cf}.br.lt i{background:#dbe5fb}.br.hi i{background:#f6b9bf}
+.br span{position:absolute;left:9px;line-height:24px;font-size:12px;font-weight:700}
+.br .mk{left:auto;top:0;bottom:0;border-left:2px dashed var(--b3)}
+#stallT .lv{white-space:nowrap;color:var(--mut)}#stallT .lv.b,#stallT .lv.c{color:var(--warn);font-weight:700}
 
-/* 목록 */
-.listband{background:var(--soft);border-block:2px solid var(--ink)}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-#stg button[aria-pressed=true]{background:var(--pk);color:var(--ink)}
-#stg button[aria-pressed=false]{color:var(--mut);border-style:dashed}
-#q{flex:1 1 220px;min-width:180px}
-table{border-collapse:collapse;width:100%;background:var(--bg);font-size:15px}
-th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap;border-bottom:2px solid var(--ink);position:relative}
-th button{all:unset;cursor:pointer}
-th button:focus-visible{outline:3px solid var(--em)}
-td.n,th.n{text-align:right;white-space:nowrap}
-td.dt{white-space:nowrap}
-tr.r{cursor:pointer}
-tr.r:hover td{background:var(--soft)}
-tr.r.open td{background:var(--pk)}
-.nm{font-weight:600}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:99px;border:1px solid var(--ink);margin-left:4px;vertical-align:1px;white-space:nowrap}
-.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.st i{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--ink)}
-.st.p i{background:var(--s0)}.st.s i{background:var(--s1)}.st.d i{background:var(--s2)}
-.star{all:unset;cursor:pointer;font-size:20px;line-height:1;padding:10px;margin:-10px;color:var(--mut)}
-.star[aria-pressed=true]{color:var(--em-ink)}
-tr.det td{background:var(--pk);padding:16px}
-.det-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 28px}
-.det-g h4{margin:0 0 4px;font-size:14px}
-.det-g ul{margin:0;padding-left:18px}
-.det-g li{margin:3px 0}
-textarea{width:100%;min-height:80px;border:1.5px solid var(--ink);border-radius:10px;padding:10px;font-size:16px;background:var(--bg)}
-.lo{color:var(--warn);font-size:13px}
-#more{margin-top:14px}
-
-/* 계통 대기 */
-.gridband{background:var(--pk);border-bottom:2px solid var(--ink)}
-.gridband .tl li::before{background:var(--pk)}
-.gridband .tl li.done::before{background:var(--ink)}
-.fn{margin-top:12px}
-.fn .rw{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:12px;align-items:center;padding:6px 0}
-.fn .bx{position:relative;height:28px;background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:4px}
-.fn .bx i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:4px;min-width:3px}
-.fn .bx.no i{background:var(--warn)}
-.fn .lab{font-size:14px;font-weight:600}
-.fn .lab small{display:block;font-weight:400;color:var(--pk-ink);font-size:13px}
-.gfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px;background:var(--ink);border:2px solid var(--ink);margin-top:28px}
-.gfig div{background:var(--bg);padding:14px 16px}
-.gfig b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.05}
-.gfig .k{font-weight:600;font-size:14px;margin-top:6px}
-.gfig .s{font-size:13px;color:var(--mut)}
-.hist{margin-top:14px;font-size:14px}
-.hist div{padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 20%,transparent)}
-#subT{margin-top:6px}
+/* 계통 */
+.fn .rw{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:12px;align-items:center;padding:7px 0}
+.fn .bx{position:relative;height:28px;background:var(--soft);border-radius:8px;overflow:hidden}
+.fn .bx i{position:absolute;inset:0 auto 0 0;background:var(--b2);min-width:4px;border-radius:8px}
+.fn .bx.no i{background:#f6b9bf}
+.fn .lab{font-size:14px;font-weight:600}.fn .lab small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.gfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:var(--line);padding:0;overflow:hidden}
+.gfig div{background:var(--bg)}.gfig>div{padding:20px}
+.gfig b{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.gfig .k{font-weight:600;font-size:14px;margin-top:6px}.gfig .s{font-size:12px;color:var(--mut)}
+.hist{font-size:14px}.hist div{padding:8px 0;border-bottom:1px solid var(--line)}.hist div:last-child{border:0}
 #subT td.zero{color:var(--warn);font-weight:700}
 
 /* 전력 */
-.pw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
-.mx{width:100%}
-.mx .h,.mx .rw{display:grid;grid-template-columns:5.2em minmax(0,1fr) minmax(0,1fr) 3.2em;gap:10px;align-items:center}
-.mx .h{font-size:13px;color:var(--mut);border-bottom:2px solid var(--ink);padding-bottom:6px}
+.mx .h,.mx .rw{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,1fr) 48px;gap:12px;align-items:center}
+.mx .h{font-size:13px;color:var(--mut);padding-bottom:6px;border-bottom:1px solid var(--line)}
 .mx .rw{padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
-.br{position:relative;height:20px;background:var(--soft);border-radius:3px}
-.br i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
-.br.a i{background:var(--bar2)}.br.b i{background:light-dark(#f09ab0,#9a3d5a)}
-.br span{position:absolute;left:6px;top:0;font-size:12px;line-height:20px;font-weight:600;color:var(--ink);text-shadow:0 0 3px var(--bg)}
-.br .mk{position:absolute;top:-3px;bottom:-3px;width:0;border-left:2px dashed var(--ink)}
-.gr .rw{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
-.gr .br{height:22px}
 
 /* 제도 */
-.tl{list-style:none;margin:0;padding:0;border-left:2px solid var(--ink)}
-.tl li{position:relative;padding:0 0 18px 18px}
-.tl li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--ink)}
-.tl li.done::before{background:var(--ink)}
-.tl li.go::before{background:var(--em)}
-.tl .d{font-size:13px;color:var(--mut)}
-.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px;background:var(--ink);border:2px solid var(--ink)}
-.zones>div{background:var(--bg);padding:14px}
-.zones>.dc{background:var(--pk)}
-.news{list-style:none;padding:0;margin:0}
-.news li{padding:9px 0;border-bottom:1px solid var(--line)}
-.news a{text-decoration:none;font-weight:600}
-.news a:hover{text-decoration:underline}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 16px 22px;border-left:2px solid var(--line);margin-left:6px}
+.tl li:last-child{padding-bottom:0}
+.tl li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--b1)}
+.tl li.done::before{background:var(--b1)}.tl li.go::before{background:var(--b2);border-color:var(--b2)}
+.tl .d{font-size:12px;color:var(--mut)}.tl a{text-decoration:none}.tl a:hover{text-decoration:underline}
+.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.zones>div{border:1px solid var(--line);border-radius:14px;padding:12px 14px}.zones>.dc{background:var(--tint);border-color:#d5e1fc}
+.news{list-style:none;padding:0;margin:0}.news li{padding:9px 0;border-bottom:1px solid var(--line)}
+.news a{text-decoration:none;font-weight:600}.news a:hover{text-decoration:underline}
+footer{margin-top:56px;background:var(--soft);border-top:1px solid var(--line);padding-block:32px;color:var(--mut)}
+footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 24px rgba(17,24,39,.16);padding:9px 12px;border-radius:12px;font-size:13px;max-width:280px;display:none;line-height:1.5}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:99px;display:none;z-index:30;font-size:14px}
 
-footer{background:var(--ink);color:var(--bg)}
-footer a{color:inherit}
-footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
-footer h3{margin-bottom:8px}
-#tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:13px;max-width:280px;display:none;line-height:1.4}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:30}
-
-@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.hero .r{border-left:0;border-top:2px solid var(--ink)}.row2,.pw{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack tr.r{border-bottom:1px solid var(--line);padding-inline:8px}.stack tr.det td{padding-inline:8px}.stack tr.det td::before{display:none}.mx .h,.mx .rw{grid-template-columns:4.2em minmax(0,1fr) minmax(0,1fr) 2.6em;gap:6px}nav.top b{display:none}#upd{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:1000px){.two{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:600px){
+  .wrap{padding-inline:16px}.top .wrap{height:54px}.top nav{display:none}.head{padding-block:28px 24px}.head p{font-size:15px}
+  .sec{padding-top:34px}.card{padding:16px;border-radius:18px}.kpis,.tcard,.gfig{padding:0}.kpi{padding:16px 14px}.kpi .v{font-size:30px;margin:12px 0 6px}.kpi .t{font-size:15px}
+  .mapg{grid-template-columns:minmax(0,1fr)}.lay{grid-template-columns:repeat(2,minmax(0,1fr))}.lay>p,.lay .facts{grid-column:1/-1}.legend{margin-left:0}
+  button,select,input[type=search]{min-height:42px;font-size:16px}.seg button{min-height:36px;font-size:14px}#q{max-width:none}
+  table{font-size:14px}.stack thead{display:none}
+  .stack tr{display:grid;padding:12px 16px;border-bottom:1px solid var(--line)}.stack td,.stack td:first-child,.stack td:last-child{display:flow-root;border:0;padding:2px 0 2px 8em;text-align:start}
+  .stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-size:13px}.stack td:empty{display:none}
+  .stack td:first-child:not(:only-child){padding-left:0}.stack td:first-child:not(:only-child)::before{display:none}
+  .stack tr.det td{padding:0!important}.stack tr.det td::before{display:none}
+  #tbl tr.r{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:14px 16px}#tbl tr.r td{padding:0}#tbl tr.r td::before{display:none}
+  #tbl tr.r td:nth-child(1){grid-area:1/2;justify-self:end}#tbl tr.r td:nth-child(2){grid-area:1/1}#tbl tr.r td:nth-child(3){grid-area:2/1}
+  #tbl tr.r td:nth-child(4){grid-area:2/2;text-align:right}#tbl tr.r td:nth-child(10){grid-area:3/2;justify-self:end}#tbl tr.r td:nth-child(7){grid-area:3/1;font-size:13px;color:var(--mut)}#tbl tr.r td:nth-child(7)::before{content:"허가";display:inline;float:none;margin:0 6px 0 0;width:auto}
+  #tbl tr.r td:nth-child(5),#tbl tr.r td:nth-child(6),#tbl tr.r td:nth-child(8),#tbl tr.r td:nth-child(9){display:none}#tbl tr.r td:nth-child(4):empty{display:none}
+  .mx .h,.mx .rw{grid-template-columns:58px minmax(0,1fr) minmax(0,1fr) 40px;gap:6px}
+  .tabs{position:fixed;inset:auto 0 0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+  .tabs a{display:grid;justify-items:center;gap:2px;padding:8px 0;font-size:11px;font-weight:600;color:var(--mut);text-decoration:none}.tabs a.on{color:var(--b2)}
+  .tabs svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+  footer{padding-bottom:90px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="top"><div class="wrap scroll">
-  <b>DC 허브</b>
-  <a href="#sum">요약</a><a href="#trend">추이</a><a href="#pipe">준공 예정</a><a href="#stall">장기 미착공</a><a href="#list">인허가 목록</a><a href="#grid">계통 대기</a><a href="#power">전력</a><a href="#policy">제도·기사</a><a href="#about">출처·갱신</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#sum"><svg viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="3" width="22" height="5.5" rx="2" fill="#142d69"/><rect x="2" y="10.3" width="22" height="5.5" rx="2" fill="#2f6bed"/><rect x="2" y="17.6" width="22" height="5.5" rx="2" fill="#a9c4fa"/></svg>DC 허브</a>
+  <nav aria-label="구역"><a href="#sum">요약</a><a href="#trend">추이·지도</a><a href="#list">인허가 목록</a><a href="#pipe">준공 예정</a><a href="#stall">장기 미착공</a><a href="#grid">계통 대기</a><a href="#power">전력</a><a href="#policy">제도·기사</a></nav>
+</div></header>
+<div class="head"><div class="wrap">
+  <div><h1 id="h1">데이터센터 개발 현황</h1><p id="lede">건축 인허가 대장의 허가 → 착공 → 준공 흐름과 위치, 용량 · 전력 여건, 제도와 기사</p></div>
   <span id="upd">데이터 불러오는 중…</span>
-</div></nav>
+</div></div>
+<main class="wrap">
 
-<header class="hero" id="sum">
-  <div class="l">
-    <h1 id="h1">국내 데이터센터 인허가 현황</h1>
-    <p class="lede" id="lede">건축 인허가 대장에서 층별 용도가 데이터센터인 건의 허가 → 착공 → 준공 흐름과 위치, 확인된 용량, 전력 여건을 모았습니다.</p>
-    <div class="kpis" id="kpis"></div>
-  </div>
-  <div class="r">
-    <div class="maptools">
-      <div class="seg" role="group" aria-label="지도 범위"><button id="zAll" aria-pressed="true">전국</button><button id="zCap" aria-pressed="false">수도권</button></div>
-      <button id="lSub" aria-pressed="false">345kV 변전소 여유</button>
-      <button id="lZone" aria-pressed="false">분산에너지특구</button>
-    </div>
-    <svg id="map" role="img" aria-label="데이터센터 위치 지도"></svg>
-    <div class="key">
-      <span><i style="background:var(--s0)"></i>착공 전</span>
-      <span><i style="background:var(--s1)"></i>공사 중</span>
-      <span><i style="background:var(--s2)"></i>준공</span>
-      <span class="mut">원 크기 = 확인된 용량(MW) · 목록 필터와 같이 움직임</span>
-      <span id="kSub" hidden><i class="sq"></i>변전소 여유(MW) · 점선 = 여유 없음</span>
-    </div>
-  </div>
-</header>
+<section class="sec" id="sum">
+  <div class="sh"><h2>요약</h2><span id="sumN"></span></div>
+  <div class="card kpis" id="kpis"></div>
+</section>
 
-<section class="band" id="trend"><div class="wrap row2">
-  <div>
-    <h2 id="trendH">연도별 허가 · 착공 · 준공</h2>
-    <div class="ctl">
-      <div class="seg" role="group" aria-label="기준"><button id="mCnt" aria-pressed="true">건수</button><button id="mArea" aria-pressed="false">연면적</button></div>
-      <div class="seg" role="group" aria-label="지역"><button data-rg="전국" aria-pressed="true">전국</button><button data-rg="수도권" aria-pressed="false">수도권</button><button data-rg="비수도권" aria-pressed="false">비수도권</button></div>
+<section class="sec" id="trend">
+  <div class="sh"><h2>데이터센터 허가 · 착공 · 준공 추이</h2><span>국토교통부 건축HUB · 2020년 이후 대장</span></div>
+  <div class="two">
+    <div class="card">
+      <div class="ctl">
+        <div class="seg" role="group" aria-label="기준"><button id="mArea" aria-pressed="true">연면적</button><button id="mCnt" aria-pressed="false">건수</button></div>
+        <select id="trg" aria-label="지역"><option>전국</option><option>수도권</option><option>비수도권</option></select>
+        <div class="legend"><span><i style="background:var(--b1)"></i>허가</span><span><i style="background:var(--b2)"></i>착공</span><span><i style="background:var(--b3)"></i>준공</span></div>
+      </div>
+      <svg class="chart" id="trendC" height="430" role="img" aria-label="연도별 허가 착공 준공 막대 그래프"></svg>
+      <p class="small mut">허가일 · 실제착공일 · 사용승인일이 속한 연도로 셉니다. 올해는 오늘까지 누적입니다. 같은 건물이 허가 → 착공 → 준공으로 넘어가므로 세 막대를 더하면 안 됩니다.</p>
     </div>
-    <div class="legend"><span><i style="background:var(--bar1)"></i>허가</span><span><i style="background:var(--bar2)"></i>착공</span><span><i style="background:var(--bar3)"></i>준공(사용승인)</span></div>
-    <svg class="chart" id="trendC" height="300" role="img" aria-label="연도별 허가 착공 준공 막대 그래프"></svg>
-    <p class="small mut">허가일 · 실제착공일 · 사용승인일이 속한 연도로 셉니다. 올해는 오늘까지 누적입니다.</p>
+    <div class="card">
+      <div class="maph"><h3>사업장 위치</h3><div class="seg" role="group" aria-label="지도 범위"><button id="zAll" aria-pressed="true">전국</button><button id="zCap" aria-pressed="false">수도권</button></div></div>
+      <div class="mapg">
+        <svg id="map" role="img" aria-label="데이터센터 위치 지도"></svg>
+        <div class="lay">
+          <p class="small" style="margin:0"><b>지도에 표시할 항목</b></p>
+          <label><input type="checkbox" id="lDc" checked><span><b><i class="dot" style="background:var(--b1)"></i><i class="dot" style="background:var(--b2)"></i><i class="dot" style="background:var(--b3)"></i> 데이터센터</b><small>착공 전 · 공사 중 · 준공<br>원 크기 = 확인된 용량</small></span></label>
+          <label><input type="checkbox" id="lSub" checked><span><b>345kV 변전소 여유</b><small><i class="dot" style="background:#f0909a"></i>여유 없음 <i class="dot" style="background:#7cc79d;margin-left:4px"></i>여유 있음</small></span></label>
+          <label><input type="checkbox" id="lZone" checked><span><b><i class="dia"></i>분산에너지특구</b></span></label>
+          <div class="facts" id="bySido"></div>
+        </div>
+      </div>
+      <p class="small mut">점을 누르면 아래 목록에서 그 사업장이 열립니다. 지도는 목록 필터와 같이 움직입니다.</p>
+    </div>
   </div>
-  <div>
-    <h3>시 · 도별 인허가</h3>
-    <div class="facts" id="bySido"></div>
-  </div>
-</div></section>
+</section>
 
-<section class="band pipeband" id="pipe"><div class="wrap">
-  <h2 id="pipeH">권역별 준공 예정 물량</h2>
-  <p class="mut" id="pipeSub">공사 중 사업장의 착공일에 공사 기간을 더해 준공 연도를 추정합니다. 인허가 대장에는 준공 예정일이 없어서 실제 준공 기록으로 공사 기간을 잡았습니다.</p>
+<section class="sec" id="list">
+  <div class="sh"><h2>데이터센터 인허가 목록</h2><span>층별 용도에 '데이터센터'가 들어간 허가 대장</span></div>
   <div class="ctl">
-    <div class="seg" role="group" aria-label="기준"><button data-pm="n" aria-pressed="true">건수</button><button data-pm="area" aria-pressed="false">연면적</button><button data-pm="mw" aria-pressed="false">확인 용량</button></div>
-    <button id="pipePre" aria-pressed="false">착공 전도 포함</button>
-  </div>
-  <label class="rng" for="pipeDur"><span id="pipeDurL">신축 공사 기간 가정</span><input type="range" id="pipeDur" min="18" max="42" step="1" value="28"></label>
-  <div class="scroll"><div class="pm" id="pm"></div></div>
-  <p class="small mut" id="pipeNote"></p>
-</div></section>
-
-<section class="band pipeband" id="stall"><div class="wrap">
-  <h2 id="stallH">허가 후 착공 기록이 없는 곳</h2>
-  <p class="mut">건축법 제11조 제7항: 허가를 받은 날부터 2년(공장 설립 승인 공장은 3년) 안에 공사에 착수하지 않으면 허가 취소 대상입니다. 정당한 사유가 있으면 1년 범위에서 착공 기간을 늘릴 수 있습니다. 연기 승인 여부는 이 데이터에 없으므로, 기간이 지났다고 해서 허가가 취소됐다는 뜻은 아닙니다.</p>
-  <div class="row2" style="margin-top:16px">
-    <div><h3>착공 전 사업장의 허가 후 경과</h3><div class="gr" id="stallG" style="margin-top:8px"></div></div>
-    <p class="small mut" id="stallN"></p>
-  </div>
-  <div class="ctl" style="margin-top:24px"><div class="seg" role="group" aria-label="경과 기간"><button data-sm="12" aria-pressed="true">1년 이상</button><button data-sm="24" aria-pressed="false">2년 이상</button><button data-sm="36" aria-pressed="false">3년 이상</button></div></div>
-  <div class="scroll"><table class="stack" id="stallT">
-    <thead><tr><th>사업장</th><th>위치</th><th>허가</th><th class="n">경과(개월)</th><th>기한</th><th class="n">용량(MW)</th><th class="n">변전소 여유(MW)</th><th>최근 기사</th></tr></thead>
-    <tbody id="stallB"></tbody>
-  </table></div>
-</div></section>
-
-<section class="band listband" id="list"><div class="wrap">
-  <h2>데이터센터 인허가 목록</h2>
-  <p class="mut">행을 누르면 용량 근거 · 관련 기사 · 내 메모가 열립니다. ☆로 관심 사업장을 표시해 두면 이 브라우저에 남습니다.</p>
-  <div class="ctl">
-    <div class="chips" id="stg" role="group" aria-label="단계"></div>
+    <div class="seg" id="stg" role="group" aria-label="단계"></div>
     <select id="sd" aria-label="시도"></select>
-    <button id="fav" aria-pressed="false">☆ 관심만</button>
-    <input type="search" id="q" placeholder="건물명 · 주소 · 사업자 검색" aria-label="검색">
-    <button id="csv">CSV 복사</button>
+    <input type="search" id="q" placeholder="건물명 · 주소" aria-label="검색">
+    <button id="fav" aria-pressed="false">☆ 관심</button>
+    <span id="cnt"></span>
+    <button id="csv">엑셀용 복사</button>
   </div>
-  <p class="small mut" id="cnt"></p>
-  <div class="scroll">
-  <table class="stack" id="tbl">
+  <div class="card tcard"><div class="scroll"><table class="stack" id="tbl">
     <thead><tr>
       <th aria-label="관심"></th>
       <th><button data-k="name">건물명 · 구분</button></th>
       <th><button data-k="sido">위치</button></th>
       <th class="n"><button data-k="cap">용량(MW)</button></th>
-      <th class="n"><button data-k="headroom">변전소 여유(MW)</button></th>
+      <th class="n"><button data-k="headroom">관할 변전소 여유(MW)</button></th>
       <th class="n"><button data-k="area">연면적(㎡)</button></th>
       <th><button data-k="permit">허가</button></th>
       <th><button data-k="start">착공</button></th>
@@ -306,77 +285,92 @@ footer h3{margin-bottom:8px}
       <th><button data-k="stage">단계</button></th>
     </tr></thead>
     <tbody id="tb"></tbody>
-  </table>
-  </div>
-  <button id="more" hidden>더 보기</button>
-  <p class="small mut">용량은 기사 · 운영사 발표 · 공개 보고서에서 확인된 값만 적습니다. 수전 = 한전에서 받는 전력, IT = 서버용 전력(IT Load). '기사 제목' 표시는 연결된 기사 제목에서 자동으로 읽은 값입니다. 변전소 여유는 그 시 · 군 · 구를 맡은 345kV 변전소의 남은 공급 여유(한전 전력공급 여유지도)로, '–'는 남은 여유 없음입니다.</p>
-</div></section>
+  </table></div></div>
+  <button id="more" class="more" hidden>더 보기</button>
+  <p class="small mut">행을 누르면 용량 근거 · 관련 기사 · 내 메모가 열립니다. 용량은 기사 · 운영사 발표 · 공개 보고서에서 확인된 값만 적습니다. 수전 = 한전에서 받는 전력, IT = 서버용 전력. 변전소 여유는 그 시 · 군 · 구를 맡은 345kV 변전소의 남은 공급 여유(한전 전력공급 여유지도)로, '–'는 남은 여유 없음입니다.</p>
+</section>
 
-<section class="band gridband" id="grid"><div class="wrap">
-  <h2 id="gridH">계통 대기: 수도권 데이터센터 전력 신청 중 최종 승인은 극소수</h2>
-  <p class="mut" id="gridSub"></p>
-  <div class="row2" style="margin-top:18px">
-    <div>
-      <h3 id="fnH">전력계통영향평가 단계별 통과</h3>
-      <div class="fn" id="fn"></div>
-      <p class="small" id="fnSrc"></p>
+<section class="sec" id="pipe">
+  <div class="sh"><h2>권역별 준공 예정 물량</h2><span>착공일 + 공사 기간으로 추정 · 대장에는 준공 예정일이 없음</span></div>
+  <div class="card">
+    <p class="find" id="pipeH"></p>
+    <div class="ctl" style="margin-top:12px">
+      <div class="seg" role="group" aria-label="기준"><button data-pm="n" aria-pressed="true">건수</button><button data-pm="area" aria-pressed="false">연면적</button><button data-pm="mw" aria-pressed="false">확인 용량</button></div>
+      <button id="pipePre" aria-pressed="false">착공 전도 포함</button>
     </div>
-    <div>
-      <h3>심사 기준 변화</h3>
-      <ul class="tl" id="rules" style="margin-top:12px"></ul>
+    <label class="rng" for="pipeDur"><span id="pipeDurL">신축 공사 기간 가정</span><input type="range" id="pipeDur" min="18" max="42" step="1" value="28"></label>
+    <div class="scroll"><div class="pm" id="pm"></div></div>
+    <p class="small mut" id="pipeNote"></p>
+  </div>
+</section>
+
+<section class="sec" id="stall">
+  <div class="sh"><h2>장기 미착공</h2><span>허가 후 1년 넘게 착공 기록이 없는 사업장</span></div>
+  <div class="card">
+    <p class="find" id="stallH"></p>
+    <div class="two" style="margin-top:10px">
+      <div class="gr" id="stallG"></div>
+      <div class="small mut"><p style="margin-top:0">건축법 제11조 제7항: 허가를 받은 날부터 2년(공장 설립 승인 공장은 3년) 안에 공사에 착수하지 않으면 허가 취소 대상입니다. 정당한 사유가 있으면 1년 범위에서 늘릴 수 있습니다. 연기 승인 여부는 이 데이터에 없으므로, 기간이 지났다고 허가가 취소됐다는 뜻은 아닙니다.</p><p id="stallN"></p></div>
     </div>
   </div>
-  <div class="gfig" id="gfig"></div>
-  <div class="hist" id="hist"></div>
-  <h3 style="margin-top:36px" id="subH">변전소별: 남은 여유와 관할 지역 미준공 사업장</h3>
-  <p class="small mut">아래 표는 이 사이트의 인허가 목록과 한전 345kV 변전소 여유를 이어 붙여 계산한 값입니다. 이미 공급 승낙을 받은 사업장 몫은 여유에서 빠져 있으므로 두 값을 빼서 읽으면 안 됩니다. 여유가 없는데 미준공 사업장이 많은 곳은 그 지역의 다음 사업이 계통 대기에 걸릴 가능성이 큰 곳으로 읽습니다.</p>
-  <div class="ctl"><div class="seg" role="group" aria-label="변전소 보기"><button id="subAll" aria-pressed="true">전체</button><button id="subZero" aria-pressed="false">여유 없음만</button></div></div>
-  <div class="scroll"><table class="stack" id="subT">
+  <div class="ctl" style="margin:18px 0 12px"><div class="seg" role="group" aria-label="경과 기간"><button data-sm="12" aria-pressed="true">1년 이상</button><button data-sm="24" aria-pressed="false">2년 이상</button><button data-sm="36" aria-pressed="false">3년 이상</button></div></div>
+  <div class="card tcard"><div class="scroll"><table class="stack" id="stallT">
+    <thead><tr><th>사업장</th><th>위치</th><th>허가</th><th class="n">경과(개월)</th><th>기한</th><th class="n">용량(MW)</th><th class="n">변전소 여유(MW)</th><th>최근 기사</th></tr></thead>
+    <tbody id="stallB"></tbody>
+  </table></div></div>
+  <button id="stallMore" class="more" hidden></button>
+</section>
+
+<section class="sec" id="grid">
+  <div class="sh"><h2>계통 대기</h2><span id="gridV"></span></div>
+  <div class="two">
+    <div class="card"><p class="find" id="gridH"></p><p class="small mut" id="gridSub"></p><h3 id="fnH" style="margin-top:14px"></h3><div class="fn" id="fn"></div><p class="small mut" id="fnSrc"></p></div>
+    <div class="card"><h3 style="margin-bottom:14px">심사 기준 변화</h3><ul class="tl" id="rules"></ul></div>
+  </div>
+  <div class="card gfig" id="gfig"></div>
+  <div class="card hist" id="hist"></div>
+  <div style="margin:26px 0 12px"><p class="find" id="subH"></p>
+    <p class="small mut">인허가 목록과 한전 345kV 변전소 여유를 이어 붙여 계산한 값입니다. 이미 공급 승낙을 받은 사업장 몫은 여유에서 빠져 있으므로 두 값을 빼서 읽으면 안 됩니다.</p>
+    <div class="seg" role="group" aria-label="변전소 보기" style="margin-top:6px"><button id="subAll" aria-pressed="true">전체</button><button id="subZero" aria-pressed="false">여유 없음만</button></div></div>
+  <div class="card tcard"><div class="scroll"><table class="stack" id="subT">
     <thead><tr><th>변전소(345kV)</th><th class="n">남은 여유(MW)</th><th class="n">관할 미준공 사업장</th><th class="n">그중 확인 용량(MW)</th><th>사업장</th></tr></thead>
     <tbody id="subB"></tbody>
-  </table></div>
-  <button id="subMore" style="margin-top:12px" hidden></button>
+  </table></div></div>
+  <button id="subMore" class="more" hidden></button>
   <p class="small mut" id="subNote"></p>
-</div></section>
+</section>
 
-<section class="band" id="power"><div class="wrap">
-  <h2 id="powH">전력: 어디서 실제로 돌기 시작했나</h2>
-  <div class="pw" style="margin-top:18px">
-    <div>
-      <h3>정보통신업 전기 사용량(월평균 MW)</h3>
-      <div class="ctl"><select id="ictSd" aria-label="지역 선택"></select></div>
-      <svg class="chart" id="ictC" height="260" role="img" aria-label="정보통신업 월별 전기 사용량 선 그래프"></svg>
+<section class="sec" id="power">
+  <div class="sh"><h2>전력 사용과 수전 여건</h2><span>한국전력 · 한국전력거래소</span></div>
+  <div class="two">
+    <div class="card">
+      <div class="maph"><h3>정보통신업 전기 사용량(월평균 MW)</h3><select id="ictSd" aria-label="지역 선택"></select></div>
+      <svg class="chart" id="ictC" height="300" role="img" aria-label="정보통신업 월별 전기 사용량 선 그래프"></svg>
       <p class="small mut">한전 산업분류 '정보통신업' 월 사용량(kWh) ÷ 그 달 시간. 데이터센터 외 통신 · 방송 · 소프트웨어 사업장 포함.</p>
     </div>
-    <div>
-      <h3 id="grH">최근 1년 사용량 증가(신규 가동 추정)</h3>
-      <div class="gr" id="gr"></div>
-      <p class="small mut">정보통신업 사용량(MW 환산)이 1년 동안 늘어난 양을 시 · 군 · 구별로 나눈 것. 그 기간 준공된 데이터센터를 함께 적었습니다.</p>
+    <div class="card">
+      <h3 id="grH"></h3>
+      <div class="gr" id="gr" style="margin-top:8px"></div>
+      <p class="small mut">수도권 시 · 군 · 구별 최근 12개월 평균 − 직전 12개월 평균. 그 지역의 데이터센터를 함께 적었습니다.</p>
     </div>
   </div>
-  <h3 style="margin-top:36px">수전 여건: 전기가 남는 곳과 데이터센터가 몰린 곳</h3>
-  <div class="mx" id="mx" style="margin-top:10px"></div>
-  <p class="small mut" id="mxNote"></p>
-</div></section>
+  <div class="card"><h3 style="margin-bottom:12px">전기가 남는 곳과 데이터센터가 몰린 곳</h3><div class="mx" id="mx"></div><p class="small mut" id="mxNote"></p></div>
+</section>
 
-<section class="band listband" id="policy"><div class="wrap row2">
-  <div>
-    <h2>제도와 일정</h2>
-    <div class="ctl" id="tags"></div>
-    <ul class="tl" id="tl"></ul>
+<section class="sec" id="policy">
+  <div class="sh"><h2>제도 · 일정과 기사</h2><span>정부 · 국회 발표와 언론 보도</span></div>
+  <div class="two" style="align-items:start">
+    <div class="card"><div class="ctl"><div class="seg" id="tags"></div></div><ul class="tl" id="tl"></ul><button id="tlMore" class="more" hidden></button></div>
+    <div>
+      <div class="card"><h3>분산에너지특화지역</h3><p class="small mut" id="zNote"></p><div class="zones" id="zones" style="margin-top:10px"></div></div>
+      <div class="card"><h3>최근 기사</h3><ul class="news" id="news"></ul><button id="newsMore" class="more">기사 더 보기</button></div>
+    </div>
   </div>
-  <div>
-    <h3>분산에너지특화지역</h3>
-    <p class="small mut" id="zNote"></p>
-    <div class="zones" id="zones"></div>
-    <h3 style="margin-top:28px">최근 기사</h3>
-    <ul class="news" id="news"></ul>
-    <button id="newsMore" style="margin-top:10px">기사 더 보기</button>
-  </div>
-</div></section>
+</section>
+</main>
 
-<footer class="band" id="about"><div class="wrap cols">
-  <div>
+<footer id="about"><div class="wrap">
+  <div class="cols"><div>
     <h3>출처</h3>
     <p class="small">국토교통부 건축HUB 건축인허가정보(공공데이터포털), 한국전력 전력데이터 개방포털(산업분류별 전력사용량), 한국전력거래소 EPSIS(지역별 발전량), 한전 전력공급 여유지도, 정부 · 국회 발표와 언론 보도. 지도 경계: southkorea/southkorea-maps(통계청 2013 경계 단순화본).</p>
     <p class="small" id="seedNote"></p>
@@ -389,7 +383,8 @@ footer h3{margin-bottom:8px}
     <h3>이용 안내</h3>
     <p class="small">공개 자료를 자동으로 모은 개인 참고용 화면입니다. 누락 · 오기가 있을 수 있으니 세움터 건축물대장과 각 기관 원문으로 확인하세요. 투자 권유나 의사결정의 근거가 아닙니다.</p>
   </div>
-</div></footer>
+</div></div></footer>
+<nav class="tabs" aria-label="바로 가기"><a href="#sum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h7V4H4zM13 20h7V4h-7zM4 20h7v-5H4z"/></svg>요약</a><a href="#list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>목록</a><a href="#pipe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>준공 예정</a><a href="#grid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>계통</a><a href="#policy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>제도</a></nav>
 
 <div id="tip" role="tooltip"></div>
 <div id="toast" role="status"></div>

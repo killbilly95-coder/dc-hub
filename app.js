@@ -20,9 +20,10 @@ let S = [], M = null, G = null, R = null;
 const st = Object.assign({stages: [...STAGES], sido: '전체', fav: false, q: '', sort: 'permit', dir: -1}, store.get('filters', {}));
 st.q = st.q || '';
 let stars = new Set(store.get('stars', []));
-let openId = null, shown = 60;
-let zoom = 'all', layerSub = false, layerZone = false;
-let trendMode = 'cnt', trendRg = '전국';
+const FIRST = innerWidth < 601 ? 10 : 20;
+let openId = null, shown = FIRST;
+let zoom = 'all', layerDc = true, layerSub = true, layerZone = true;
+let trendMode = 'area', trendRg = '전국';
 
 const capOf = s => s.capMw ?? s.capIt ?? null;
 function capLabel(s) {
@@ -43,43 +44,46 @@ async function load() {
 
 /* ---------- 요약 ---------- */
 function renderHero() {
-  const y = today.slice(0, 4), py = String(+y - 1), md = today.slice(4);
-  const cnt = k => S.filter(s => s.stage === k).length;
-  const ytd = S.filter(s => s.permit && s.permit.slice(0, 4) === y).length;
-  const pytd = S.filter(s => s.permit && s.permit.slice(0, 4) === py && s.permit.slice(4) <= md).length;
-  const byY = {}; S.forEach(s => { if (s.permit) { const k = s.permit.slice(0, 4); byY[k] = (byY[k] || 0) + 1; } });
-  const maxY = Object.entries(byY).sort((a, b) => b[1] - a[1])[0];
-  const capN = S.filter(s => capOf(s) != null).length;
-  const g = M.ict.growth;
-  if (maxY && maxY[0] === y) $('h1').textContent = `${y}년 데이터센터 허가 ${ytd}건, 집계 이래 가장 많다`;
-  else $('h1').textContent = `${y}년 데이터센터 허가 ${ytd}건`;
-  $('lede').textContent = `작년 같은 기간 ${pytd}건 → 올해 ${ytd}건. 지금 공사 중인 곳이 ${cnt('공사 중')}곳, 허가만 받고 착공 전인 곳이 ${cnt('착공 전')}곳입니다. 지도 · 목록 · 전력 여건을 한 화면에서 봅니다.`;
-  const K = [
-    [fmt(S.length), '건', `전체 인허가(2020년 이후) · 준공 ${cnt('준공')}`],
-    [fmt(ytd), '건', `${y}년 허가 · 작년 같은 기간 ${pytd}건`],
-    [fmt(cnt('공사 중')), '곳', `공사 중 · 착공 전 ${cnt('착공 전')}곳`],
-    [`+${fmt(g.total, 1)}`, 'MW', `정보통신업 사용량 1년 증가(${g.from}~${g.to})`],
-  ];
-  $('kpis').innerHTML = K.map(([v, u, k]) => `<div class="kpi"><div class="v">${esc(v)}<small>${esc(u)}</small></div><div class="k">${esc(k)}</div></div>`).join('');
-  $('kpis').insertAdjacentHTML('afterend', `<p class="small" style="margin:0;opacity:.9">용량이 확인된 곳 ${capN}건 / ${S.length}건</p>`);
+  const back = n => { const d = new Date(today + 'T00:00:00'); d.setFullYear(d.getFullYear() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const t1 = back(1), t2 = back(2), sum = xs => xs.reduce((t, s) => t + (s.area || 0), 0) / 1e4;
+  const win = k => { const x = S.filter(s => s[k] > t1 && s[k] <= today), y = S.filter(s => s[k] > t2 && s[k] <= t1); return {n: x.length, a: sum(x), pn: y.length, pa: sum(y)}; };
+  const P = win('permit'), T = win('start'), D = win('done'), on = S.filter(s => s.stage === '공사 중'), pre = S.filter(s => s.stage === '착공 전');
+  const chg = o => { if (!o.pa) return ''; const c = (o.a / o.pa - 1) * 100; return `<span class="pill ${c >= 0 ? 'up' : 'dn'}">연면적 ${c >= 0 ? '▲' : '▼'} ${fmt(Math.abs(c), 1)}%</span>`; };
+  const I = M.ict, li = I.months.length - 1, cs = [...CAP], ot = Object.keys(I.sido).filter(k => !CAP.has(k));
+  const avg = (ks, e) => { let t = 0; for (let i = e - 11; i <= e; i++) ks.forEach(k => t += I.sido[k][i] || 0); return t / 12; };
+  const grow = (ks, e) => avg(ks, e) - avg(ks, e - 12), sg = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v));
+  const yrs = []; for (let e = li; e >= 23; e -= 12) yrs.unshift([I.months[e], grow(cs, e)]);
+  const mx = Math.max(...yrs.map(y => y[1]));
+  const card = (t, w, v, l, f) => `<div class="kpi"><div class="t">${t}<span class="pill">${w}</span></div><div class="v">${v}</div>${l.map(x => `<div class="l">${x}</div>`).join('')}<div class="f">${f}</div></div>`;
+  const num = (n, u) => `<span>${n}<small>${u}</small></span>`;
+  $('kpis').innerHTML =
+    card('건축허가', '최근 12개월', num(P.n, '건') + chg(P), [`연면적 <b>${fmt(P.a, 1)}만㎡</b>`, `직전 12개월 <b>${P.pn}건 · ${fmt(P.pa, 1)}만㎡</b>`], '허가일 기준') +
+    card('착공', '최근 12개월', num(T.n, '건') + chg(T), [`연면적 <b>${fmt(T.a, 1)}만㎡</b>`, `최근 12개월 준공 <b>${D.n}건 · ${fmt(D.a, 1)}만㎡</b>`], '실제착공일 기준') +
+    card('공사 중', '현재', num(on.length, '곳'), [`연면적 <b>${fmt(sum(on), 1)}만㎡</b>`, `수도권 <b>${on.filter(s => s.region === '수도권').length}곳</b> · 비수도권 <b>${on.filter(s => s.region !== '수도권').length}곳</b>`, `허가만 받고 착공 전 <b>${pre.length}곳</b>`], '착공일이 있고 사용승인일이 없는 곳') +
+    card('전기 사용량 증가', '최근 1년 · 수도권', num(sg(grow(cs, li)), 'MW'), [`1년 전 같은 기간 <b>${sg(grow(cs, li - 12))}MW</b> · 비수도권 <b>${sg(grow(ot, li))}MW</b>`, `<div class="spark" role="img" aria-label="해마다 증가분">${yrs.map(([m, v]) => `<i style="height:${Math.max(0, v) / mx * 100}%" title="${esc(m)}까지 1년 ${sg(v)}MW"></i>`).join('')}</div>`], `정보통신업 12개월 평균의 증가분(${esc(I.latest || I.months[li])}까지) · 신규 가동 추정에 참고`);
+  $('sumN').textContent = `전체 인허가 ${S.length}건 · 용량이 확인된 곳 ${S.filter(s => capOf(s) != null).length}건`;
 }
 
 /* ---------- 지도 ---------- */
 const proj = (lon, lat) => [(lon - G.lon0) * G.k * G.c, (G.lat1 - lat) * G.k];
-const VB = {all: () => [0, 0, G.w, G.h], cap: () => { const [x0, y0] = proj(126.35, 38.05), [x1, y1] = proj(127.75, 36.85); return [x0, y0, x1 - x0, y1 - y0]; }};
+const VB = {all: () => [92, 0, 352, G.h], cap: () => { const [x0, y0] = proj(126.35, 38.05), [x1, y1] = proj(127.75, 36.85); return [x0, y0, x1 - x0, y1 - y0]; }};
 function renderMapBase() { drawMap(); }
+const LAB = {서울: [126.98, 37.56], 인천: [126.5, 37.5], 경기: [127.45, 37.3], 강원: [128.3, 37.75], 충북: [127.75, 36.85], 충남: [126.85, 36.5], 대전: [127.4, 36.33], 전북: [127.15, 35.75], 전남광주: [126.95, 34.95], 경북: [128.75, 36.4], 대구: [128.57, 35.85], 경남: [128.25, 35.4], 울산: [129.25, 35.55], 부산: [129.05, 35.18], 제주: [126.55, 33.38]};
 function drawMap() {
-  const svg = $('map'), vb = VB[zoom](), sc = vb[2] / G.w;
+  const svg = $('map'), vb = VB[zoom](), sc = vb[2] / 352;
   svg.setAttribute('viewBox', vb.join(' '));
-  const rows = filtered();
-  let h = G.sido.map(s => `<path class="sido" d="${s.d}" vector-effect="non-scaling-stroke"/>`).join('');
-  if (layerZone) h += M.zones.map(z => { const [x, y] = proj(z.lon, z.lat); return `<circle class="zone" cx="${x}" cy="${y}" r="${14 * sc}" vector-effect="non-scaling-stroke" data-z="${esc(z.name)}"/>`; }).join('');
-  if (layerSub) h += M.power.subs.map(s => { const [x, y] = proj(s.lon, s.lat); const r = (s.mw ? 2 + Math.sqrt(s.mw) * .35 : 2.5) * sc; return `<rect class="sub${s.mw ? '' : ' zero'}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" vector-effect="non-scaling-stroke" data-s="${esc(s.name)}"/>`; }).join('');
-  const dots = rows.filter(s => s.lon != null).sort((a, b) => (capOf(b) || 0) - (capOf(a) || 0));
-  h += dots.map(s => { const [x, y] = proj(s.lon, s.lat); const c = capOf(s); const r = (c ? 2.4 + Math.sqrt(c) * .42 : 2.4) * sc; return `<circle class="dc ${ST[s.stage]}${s.id === openId ? ' on' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" stroke-width="${(.8 * sc).toFixed(2)}" data-id="${esc(s.id)}"/>`; }).join('');
-  if (zoom === 'cap') h += ['서울', '인천', '경기'].map(n => { const p = {서울: [126.98, 37.6], 인천: [126.55, 37.42], 경기: [127.45, 37.95]}[n]; const [x, y] = proj(...p); return `<text x="${x}" y="${y}" text-anchor="middle" style="font-size:${9 * sc}px;stroke-width:${3 * sc}px">${n}</text>`; }).join('');
+  let h = '<defs><radialGradient id="gz"><stop offset="0" stop-color="#ec5f6d" stop-opacity=".6"/><stop offset="1" stop-color="#ec5f6d" stop-opacity="0"/></radialGradient><radialGradient id="gk"><stop offset="0" stop-color="#3fae72" stop-opacity=".55"/><stop offset="1" stop-color="#3fae72" stop-opacity="0"/></radialGradient></defs>';
+  h += G.sido.map(s => `<path class="sido" d="${s.d}" vector-effect="non-scaling-stroke"/>`).join('');
+  if (layerSub) h += M.power.subs.map(s => { const [x, y] = proj(s.lon, s.lat), r = (s.mw ? 13 + Math.sqrt(s.mw) * .55 : 14) * (zoom === 'cap' ? sc * 2 : 1); return `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${s.mw ? 'gk' : 'gz'})" data-s="${esc(s.name)}"/>`; }).join('');
+  const names = zoom === 'cap' ? ['서울', '인천', '경기'] : Object.keys(LAB).filter(k => !['서울', '인천', '대전'].includes(k));
+  h += names.map(n => { const [x, y] = proj(...LAB[n]); return `<text x="${x}" y="${y}" text-anchor="middle" style="font-size:${12 * sc}px;stroke-width:${3 * sc}px">${n}</text>`; }).join('');
+  if (layerZone) h += M.zones.map(z => { const [x, y] = proj(z.lon, z.lat), r = 5.5 * sc; return `<path class="zone" d="M${x},${y - r}l${r},${r}l${-r},${r}l${-r},${-r}Z" stroke-width="${sc}" data-z="${esc(z.name)}"/>`; }).join('');
+  if (layerDc) h += filtered().filter(s => s.lon != null).sort((a, b) => (capOf(b) || 0) - (capOf(a) || 0)).map(s => { const [x, y] = proj(s.lon, s.lat), c = capOf(s), r = (c ? 4 + Math.sqrt(c) * .32 : 4) * sc, on = s.id === openId; return `<circle class="dc ${ST[s.stage]}${on ? ' on' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" stroke-width="${((on ? 3 : 1.2) * sc).toFixed(2)}" data-id="${esc(s.id)}"/>`; }).join('');
+  if (zoom === 'all') { // 울릉도 · 독도는 본토에서 멀어 따로 보여 준다
+    const gb = G.sido.find(s => s.n === '경북'), [ux, uy] = proj(130.87, 37.5), [dx, dy] = proj(131.867, 37.242), X = 346, Y = 14, W = 92, H = 50;
+    h += `<rect class="ins" x="${X}" y="${Y}" width="${W}" height="${H}" rx="6"/><svg x="${X}" y="${Y}" width="${W}" height="${H}" viewBox="${ux - 22} ${uy - 18} 124 67">${gb ? `<path class="sido" d="${gb.d}" vector-effect="non-scaling-stroke"/>` : ''}<circle cx="${dx}" cy="${dy}" r="2.5" fill="#aab2c0"/></svg><text x="${X + 18}" y="${Y + 40}" text-anchor="middle" style="font-size:10px;stroke-width:2px">울릉도</text><text x="${X + 74}" y="${Y + 46}" text-anchor="middle" style="font-size:10px;stroke-width:2px">독도</text>`;
+  }
   svg.innerHTML = h;
-  $('kSub').hidden = !layerSub;
 }
 const byId = id => S.find(s => s.id === id);
 $('map').addEventListener('pointermove', e => {
@@ -94,8 +98,9 @@ $('map').addEventListener('click', e => { const id = e.target.dataset.id; if (!i
 const press = (on, off) => { on.setAttribute('aria-pressed', 'true'); off.forEach(b => b.setAttribute('aria-pressed', 'false')); };
 $('zAll').onclick = () => { zoom = 'all'; press($('zAll'), [$('zCap')]); drawMap(); };
 $('zCap').onclick = () => { zoom = 'cap'; press($('zCap'), [$('zAll')]); drawMap(); };
-$('lSub').onclick = () => { layerSub = !layerSub; $('lSub').setAttribute('aria-pressed', layerSub); drawMap(); };
-$('lZone').onclick = () => { layerZone = !layerZone; $('lZone').setAttribute('aria-pressed', layerZone); drawMap(); };
+$('lDc').onchange = e => { layerDc = e.target.checked; drawMap(); };
+$('lSub').onchange = e => { layerSub = e.target.checked; drawMap(); };
+$('lZone').onchange = e => { layerZone = e.target.checked; drawMap(); };
 
 /* ---------- 추이 ---------- */
 function trendData() {
@@ -112,13 +117,14 @@ function step(m) { const r = (m || 1) / 5, p = 10 ** Math.floor(Math.log10(r)), 
 function nice(m) { const k = step(m); return Math.ceil((m || 1) / k) * k; }
 const ticks = m => { const k = step(m), a = []; for (let v = 0; v <= nice(m) + 1e-9; v += k) a.push(v); return a; };
 function renderTrend() {
-  const svg = $('trendC'), W = svg.clientWidth || 600, H = 300, L = 44, B = 26, T = 22;
+  const svg = $('trendC'), W = svg.clientWidth || 600, H = innerWidth < 601 ? 300 : innerWidth > 1000 ? 530 : 430, L = 40, B = 26, T = 22;
+  svg.setAttribute('height', H);
   const D = trendData(), max = nice(Math.max(...D.flatMap(d => [d.p, d.s, d.d])));
   const gw = (W - L) / D.length, bw = Math.max(4, Math.min(22, (gw - 14) / 3));
   const Y = v => T + (H - T - B) * (1 - v / max);
   const unit = trendMode === 'cnt' ? '건' : '만㎡';
   let h = '';
-  for (const v of ticks(max)) { const y = Y(v); h += `<line class="ax" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${fmt(v, trendMode === 'cnt' || v >= 10 ? 0 : 1)}</text>`; }
+  for (const v of ticks(max)) { const y = Y(v); h += `<line class="ax" x1="${L}" x2="${W}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${fmt(v, trendMode === 'cnt' || v === 0 || v >= 10 ? 0 : 1)}</text>`; }
   D.forEach((d, i) => {
     const x0 = L + gw * i + (gw - bw * 3 - 4) / 2;
     [['p', 'b1'], ['s', 'b2'], ['d', 'b3']].forEach(([k, c], j) => {
@@ -132,20 +138,17 @@ function renderTrend() {
   svg.innerHTML = h;
   svg.onpointermove = e => { const i = e.target.dataset.i; if (i == null) return hideTip(); const d = D[i], dg = trendMode === 'cnt' ? 0 : 1; showTip(e, `<b>${d.y}년${d.y === today.slice(0, 4) ? ' (오늘까지)' : ''}</b><br>허가 ${fmt(d.p, dg)}${unit}<br>착공 ${fmt(d.s, dg)}${unit}<br>준공 ${fmt(d.d, dg)}${unit}`); };
   svg.onpointerleave = hideTip;
-  const ly = D[D.length - 1], best = D.reduce((a, b) => b.p > a.p ? b : a);
-  $('trendH').textContent = best === ly ? `허가는 ${ly.y}년이 가장 많고, 착공 · 준공이 뒤따르는 중` : `연도별 허가 · 착공 · 준공`;
 }
 $('mCnt').onclick = () => { trendMode = 'cnt'; press($('mCnt'), [$('mArea')]); renderTrend(); };
 $('mArea').onclick = () => { trendMode = 'area'; press($('mArea'), [$('mCnt')]); renderTrend(); };
-document.querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { trendRg = b.dataset.rg; document.querySelectorAll('[data-rg]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderTrend(); });
+$('trg').onchange = () => { trendRg = $('trg').value; renderTrend(); };
 const roT = new ResizeObserver(() => { if (S.length) { renderTrend(); renderIct(); } }); roT.observe($('trendC'));
 
 function renderBySido() {
   const c = {}; S.forEach(s => { c[s.sido] = c[s.sido] || {n: 0, s: 0}; c[s.sido].n++; if (s.stage === '공사 중') c[s.sido].s++; });
-  const top = Object.entries(c).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  const top = Object.entries(c).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
   const cap = S.filter(s => s.region === '수도권').length;
-  $('bySido').innerHTML = top.map(([k, v]) => `<div><span>${esc(k)} <span class="small mut">공사 중 ${v.s}</span></span><b>${v.n}</b></div>`).join('') +
-    `<p class="small mut">수도권 ${cap}건(${Math.round(cap / S.length * 100)}%) · 비수도권 ${S.length - cap}건</p>`;
+  $('bySido').innerHTML = `<div class="mut"><span>시 · 도별 인허가</span><span>건</span></div>` + top.map(([k, v]) => `<div><span>${esc(k)}</span><b>${v.n}</b></div>`).join('') + `<p class="small mut">수도권 ${cap}건(${Math.round(cap / S.length * 100)}%)</p>`;
 }
 
 /* ---------- 목록 ---------- */
@@ -160,15 +163,16 @@ function sorted(rows) {
 }
 function buildFilters() {
   const n = k => S.filter(s => s.stage === k).length;
-  $('stg').innerHTML = STAGES.map(k => `<button data-st="${esc(k)}" aria-pressed="${st.stages.includes(k)}"><span class="st ${ST[k]}"><i></i>${esc(k)} ${n(k)}</span></button>`).join('');
-  $('stg').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.st; st.stages = st.stages.includes(k) ? st.stages.filter(x => x !== k) : [...st.stages, k]; if (!st.stages.length) st.stages = [k]; b.setAttribute('aria-pressed', st.stages.includes(k)); [...$('stg').children].forEach(x => x.setAttribute('aria-pressed', st.stages.includes(x.dataset.st))); changed(); };
+  const all = () => st.stages.length === STAGES.length, draw = () => { $('stg').innerHTML = [['전체', S.length], ...STAGES.map(k => [k, n(k)])].map(([k, c]) => `<button data-st="${esc(k)}" aria-pressed="${k === '전체' ? all() : !all() && st.stages.includes(k)}">${esc(k)} ${c}</button>`).join(''); };
+  draw();
+  $('stg').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.stages = b.dataset.st === '전체' ? [...STAGES] : [b.dataset.st]; draw(); changed(); };
   const sds = [...new Set(S.map(s => s.sido))].sort((a, b) => S.filter(s => s.sido === b).length - S.filter(s => s.sido === a).length);
   $('sd').innerHTML = ['전체', ...sds].map(k => `<option value="${esc(k)}">${k === '전체' ? '시 · 도 전체' : esc(k)}</option>`).join('');
   $('sd').value = sds.includes(st.sido) ? st.sido : '전체';
   $('q').value = st.q;
   $('fav').setAttribute('aria-pressed', st.fav);
 }
-function changed() { shown = 60; store.set('filters', {stages: st.stages, sido: st.sido, fav: st.fav, q: st.q, sort: st.sort, dir: st.dir}); renderList(); drawMap(); }
+function changed() { shown = FIRST; store.set('filters', {stages: st.stages, sido: st.sido, fav: st.fav, q: st.q, sort: st.sort, dir: st.dir}); renderList(); drawMap(); }
 $('sd').onchange = () => { st.sido = $('sd').value; changed(); };
 $('q').oninput = () => { st.q = $('q').value; changed(); };
 $('fav').onclick = () => { st.fav = !st.fav; $('fav').setAttribute('aria-pressed', st.fav); changed(); };
@@ -176,17 +180,18 @@ document.querySelectorAll('th button').forEach(b => b.onclick = () => { const k 
 
 function dateCell(v) { return v ? esc(v.slice(2).replace(/-/g, '.')) : ''; }
 function row(s) {
-  const c = capLabel(s);
-  const hr = s.headroom == null ? '' : s.headroom === 0 ? '–' : fmt(s.headroom);
+  const f = v => fmt(v, v % 1 ? 1 : 0), sub = s.headroomSubs ? Object.entries(s.headroomSubs).map(([k, v]) => `${esc(k)} ${v ? fmt(v) : '–'}`).join(' · ') : '';
+  const basis = [s.capMw != null && s.capIt != null ? `IT ${f(s.capIt)}` : '', s.capMw == null ? 'IT 기준' : s.capBasis === '수전' ? '수전 기준' : s.capBasis && s.capBasis !== '미표기' ? `${esc(s.capBasis)} 기준` : '기준 미표기', s.capAuto ? '기사 제목' : ''].filter(Boolean).join(' · ');
+  const day = v => v ? esc(v) : '–';
   return `<tr class="r${s.id === openId ? ' open' : ''}" data-id="${esc(s.id)}">
     <td><button class="star" aria-label="관심 표시" aria-pressed="${stars.has(s.id)}" data-star="${esc(s.id)}">${stars.has(s.id) ? '★' : '☆'}</button></td>
-    <td><span class="nm">${esc(s.name)}</span>${s.kind !== '신축' ? `<span class="tag">${esc(s.kind)}</span>` : ''}</td>
-    <td>${esc(s.sido)} ${esc(s.sgg)}<br><span class="small mut">${esc(s.dong)}</span></td>
-    <td class="n">${c ? esc(c) : ''}${s.capAuto ? '<br><span class="small mut">기사 제목</span>' : s.capConf === 'low' ? '<br><span class="lo">근거 약함</span>' : ''}</td>
-    <td class="n">${hr}</td>
-    <td class="n">${fmt(s.area)}</td>
-    <td class="dt">${dateCell(s.permit)}</td><td class="dt">${dateCell(s.start)}</td><td class="dt">${dateCell(s.done)}</td>
-    <td><span class="st ${ST[s.stage]}"><i></i>${esc(s.stage)}</span></td></tr>` + (s.id === openId ? detail(s) : '');
+    <td><span class="nm">${esc(s.name)}</span>${s.kind !== '신축' ? `<span class="tag">${esc(s.kind)}</span>` : ''}<small>대지 ${s.plot ? fmt(s.plot) + '㎡' : '–'}${s.zone ? ' · ' + esc(s.zone) : ''}</small></td>
+    <td>${esc(s.sido)} ${esc(s.sgg)}<small>${esc(s.dong)}</small></td>
+    <td class="n">${capOf(s) != null ? `<b>${f(capOf(s))}</b><small>${basis}${s.capConf === 'low' ? ' · <span class="lo">근거 약함</span>' : ''}</small>` : ''}</td>
+    <td class="n">${s.headroom ? `<span class="g">${fmt(s.headroom)}</span>` : s.headroom === 0 ? '–' : ''}${sub ? `<small>${sub}</small>` : ''}</td>
+    <td class="n num">${fmt(s.area)}</td>
+    <td class="dt">${day(s.permit)}</td><td class="dt">${day(s.start)}</td><td class="dt">${day(s.done)}</td>
+    <td><span class="st ${ST[s.stage]}">${esc(s.stage)}</span></td></tr>` + (s.id === openId ? detail(s) : '');
 }
 function links(xs) { return xs.length ? `<ul>${xs.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> <span class="small mut">${esc(x.o || '')} ${esc((x.d || '').slice(0, 10))}</span></li>`).join('')}</ul>` : '<p class="small mut">없음</p>'; }
 function detail(s) {
@@ -194,7 +199,7 @@ function detail(s) {
   const subs = s.headroomSubs ? Object.entries(s.headroomSubs).map(([k, v]) => `${esc(k)} ${v ? fmt(v) + 'MW' : '여유 없음'}`).join(', ') : '정보 없음';
   return `<tr class="det"><td colspan="10"><div class="det-g">
     <div><h4>용량 근거</h4>${s.capText ? `<p>${esc(s.capText)}</p>` : c0(s)}${s.capNote ? `<p class="small">${esc(s.capNote)}</p>` : ''}${s.capChecked ? `<p class="small mut">마지막 확인 ${esc(s.capChecked)}</p>` : ''}${links(s.capSrc)}</div>
-    <div><h4>사업장</h4><p class="small">${esc(s.addr)}<br>용도지역 ${esc(s.zone || '–')} · 대지 ${fmt(s.plot)}㎡ · 용적률 ${fmt(s.far, 1)}%<br>데이터센터 층 연면적 ${fmt(s.dcArea)}㎡ (${s.area ? Math.round(s.dcArea / s.area * 100) : '–'}%)<br>관할 345kV 변전소: ${subs}</p>
+    <div><h4>사업장</h4><p class="small">${esc(s.addr)}<br>허가 ${esc(s.permit || '–')} · 착공 ${esc(s.start || '–')} · 준공 ${esc(s.done || '–')}<br>용도지역 ${esc(s.zone || '–')} · 대지 ${fmt(s.plot)}㎡ · 용적률 ${fmt(s.far, 1)}%<br>데이터센터 층 연면적 ${fmt(s.dcArea)}㎡ (${s.area ? Math.round(s.dcArea / s.area * 100) : '–'}%)<br>관할 345kV 변전소: ${subs}</p>
       <p class="small"><a href="https://map.kakao.com/?q=${encodeURIComponent(s.addr)}" target="_blank" rel="noopener">카카오맵에서 위치 보기</a></p></div>
     <div><h4>관련 기사</h4>${links(s.news)}</div>
     <div><h4>내 메모</h4><textarea id="memo-${esc(s.id)}" data-memo="${esc(s.id)}" placeholder="딜 진행 상황, 연락처, 확인할 것 …">${esc(memo)}</textarea><p class="small mut">이 브라우저에만 저장됩니다.</p></div>
@@ -203,7 +208,7 @@ function detail(s) {
 function c0(s) { return capOf(s) != null ? `<p>${esc(capLabel(s))} MW (${esc(s.capBasis || '기준 미표기')})</p>` : '<p class="small mut">확인된 용량 없음</p>'; }
 function renderList() {
   const rows = sorted(filtered());
-  $('cnt').textContent = `${rows.length}건 표시 · 전체 ${S.length}건${st.fav ? ' · 관심만' : ''}`;
+  $('cnt').textContent = `${rows.length}건 / 전체 ${S.length}건`;
   $('tb').innerHTML = rows.slice(0, shown).map(row).join('') || `<tr><td colspan="10" class="mut">조건에 맞는 건이 없습니다.</td></tr>`;
   $('more').hidden = rows.length <= shown;
   $('more').textContent = `${rows.length - shown}건 더 보기`;
@@ -226,10 +231,10 @@ $('tb').addEventListener('input', e => { const id = e.target.dataset.memo; if (i
 
 const COLS = [['건물명', s => s.name], ['구분', s => s.kind], ['시도', s => s.sido], ['시군구', s => s.sgg], ['주소', s => s.addr], ['용량MW', s => s.capMw], ['IT MW', s => s.capIt], ['용량기준', s => s.capBasis], ['용량설명', s => s.capText], ['변전소여유MW', s => s.headroom], ['연면적㎡', s => s.area], ['허가', s => s.permit], ['착공', s => s.start], ['준공', s => s.done], ['단계', s => s.stage], ['관심', s => stars.has(s.id) ? '★' : ''], ['내 메모', s => store.get('memo.' + s.id, '')], ['기사', s => (s.news[0] || {}).u]];
 $('csv').onclick = async () => {
-  const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const q = v => { v = v == null ? '' : String(v); return v.replace(/[\t\r\n]+/g, ' '); };
   const rows = sorted(filtered());
-  const t = [COLS.map(c => c[0]).join(','), ...rows.map(s => COLS.map(c => q(c[1](s))).join(','))].join('\n');
-  try { await navigator.clipboard.writeText(t); toast(`${rows.length}건을 CSV로 복사했습니다. 엑셀에 붙여 넣으세요.`); } catch { toast('복사가 막혔습니다. 브라우저 권한을 확인하세요.'); }
+  const t = [COLS.map(c => c[0]).join('\t'), ...rows.map(s => COLS.map(c => q(c[1](s))).join('\t'))].join('\n');
+  try { await navigator.clipboard.writeText(t); toast(`${rows.length}건을 복사했습니다. 엑셀에 붙여 넣으세요.`); } catch { toast('복사가 막혔습니다. 브라우저 권한을 확인하세요.'); }
 };
 addEventListener('claude:export', e => e.detail.setRows('#tbl', sorted(filtered()).map(s => Object.fromEntries(COLS.map(c => [c[0], String(c[1](s) ?? '')])))));
 
@@ -282,7 +287,7 @@ $('pipePre').onclick = () => { pre = !pre; $('pipePre').setAttribute('aria-press
 $('pipeDur').oninput = () => { if (S.length) renderPipe(); };
 
 /* ---------- 장기 미착공 ---------- */
-let sm = 12;
+let sm = 12, stN = 8;
 const since = s => mon(s.permit, today);
 const LV = m => m >= 36 ? ['c', '3년 경과 · 허가 유효 확인'] : m >= 24 ? ['b', '2년 경과 · 연기 여부 확인'] : ['a', '2년 미만'];
 function renderStall() {
@@ -296,21 +301,24 @@ function renderStall() {
   $('stallH').textContent = `허가 후 1년 넘게 착공 기록이 없는 곳 ${y1.length}곳, 그중 ${y2.length}곳은 2년 경과`;
   const cap = y1.reduce((t, r) => t + (r.s.capMw || 0), 0), z = y1.filter(r => r.s.headroom === 0).length;
   $('stallN').textContent = `1년 넘은 ${y1.length}곳 중 ${z}곳은 관할 변전소에 남은 여유가 없습니다. 확인 용량 합 ${fmt(cap)}MW(수전 · 기준 미표기 섞임). 같은 건물의 동일 허가는 한 곳으로 셉니다. 착공 신고가 대장에 늦게 올라오거나 허가 변경으로 기한이 다시 계산되는 경우가 있어, 실제 상태는 세움터에서 확인해야 합니다.`;
-  $('stallB').innerHTML = over.map(({s, m, dup}) => {
+  $('stallMore').hidden = over.length <= stN; $('stallMore').textContent = `${over.length - stN}곳 더 보기`;
+  $('stallB').innerHTML = over.slice(0, stN).map(({s, m, dup}) => {
     const [c, t] = LV(m), n = s.news.slice().sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
     return `<tr><td><a href="#list" data-go="${esc(s.id)}"><b>${esc(s.name)}</b></a>${dup ? ` <span class="small mut">외 ${dup}건</span>` : ''}${s.kind !== '신축' ? `<span class="tag">${esc(s.kind)}</span>` : ''}</td><td>${esc(s.sido)} ${esc(s.sgg)}</td><td class="dt">${dateCell(s.permit)}</td><td class="n"><b>${Math.floor(m)}</b></td><td><span class="lv ${c}">${esc(t)}</span></td><td class="n">${esc(capLabel(s))}</td><td class="n">${s.headroom == null ? '' : s.headroom ? fmt(s.headroom) : '–'}</td><td class="small">${n ? `<a href="${esc(n.u)}" target="_blank" rel="noopener">${esc((n.d || '').slice(0, 7))} ${esc(n.t.length > 34 ? n.t.slice(0, 34) + '…' : n.t)}</a>` : ''}</td></tr>`;
   }).join('') || `<tr><td colspan="8" class="mut">해당하는 곳이 없습니다.</td></tr>`;
 }
-document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { sm = +b.dataset.sm; document.querySelectorAll('[data-sm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderStall(); });
+document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { sm = +b.dataset.sm; stN = 8; document.querySelectorAll('[data-sm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderStall(); });
+$('stallMore').onclick = () => { stN = 999; renderStall(); };
 $('stallB').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); openRow(a.dataset.go, true); });
 
 /* ---------- 계통 대기 ---------- */
-let subMode = 'all', subN = 15;
+let subMode = 'all', subN = 8;
 function srcLink(x) { return `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.o)}</a>`; }
 function renderGrid() {
   const F = R.funnel, top = F.steps[0], last = F.steps[F.steps.length - 1];
-  $('gridH').textContent = `계통 대기: 수도권 데이터센터 전력 신청 ${fmt(top.n)}건 중 최종 승인 ${fmt(last.n)}건`;
-  $('gridSub').textContent = `${F.title}, ${F.period}. 건수 기준 ${fmt(last.n / top.n * 100, 1)}%(${last.n} ÷ ${top.n}), 용량 기준 ${fmt(last.mw / top.mw * 100, 1)}%(${fmt(last.mw)}MW ÷ ${fmt(top.mw)}MW). ${R.verify}(${R.updated}).`;
+  $('gridH').textContent = `수도권 데이터센터 전력 신청 ${fmt(top.n)}건 중 최종 승인 ${fmt(last.n)}건`;
+  $('gridSub').textContent = `${F.title}, ${F.period}. 건수 기준 ${fmt(last.n / top.n * 100, 1)}%(${last.n} ÷ ${top.n}), 용량 기준 ${fmt(last.mw / top.mw * 100, 1)}%(${fmt(last.mw)}MW ÷ ${fmt(top.mw)}MW).`;
+  $('gridV').textContent = `${R.verify}`;
   $('fnH').textContent = `전력계통영향평가 단계별 통과(${F.period})`;
   const bar = (o, cls) => { const w = o.n / top.n * 100; return `<div class="rw"><div class="lab">${esc(o.k)} <b>${fmt(o.n)}건</b><small>${fmt(w, 1)}%${o.mw ? ' · ' + fmt(o.mw) + 'MW' : ''}</small></div><div class="bx${cls ? ' ' + cls : ''}"><i style="width:${w}%"></i></div></div>`; };
   $('fn').innerHTML = F.steps.map(o => bar(o, '')).join('') + bar(F.reject, 'no');
@@ -349,23 +357,23 @@ function renderPower() {
   $('ictSd').onchange = () => { store.set('ictSd', $('ictSd').value); renderIct(); };
   renderIct();
   const g = M.ict.growth, mx = Math.max(...g.items.map(i => i.mw));
-  $('grH').textContent = `최근 1년 +${fmt(g.total, 1)} MW, 상위 ${g.items.length}곳이 대부분`;
-  $('gr').innerHTML = g.items.map(i => `<div class="rw"><span><b>${esc(i.sido)} ${esc(i.sgg)}</b>${i.dcs.length ? `<br><span class="small mut">${esc(i.dcs.slice(0, 2).join(', '))}${i.dcs.length > 2 ? ' 외' : ''}</span>` : ''}</span><div class="br a"><i style="width:${i.mw / mx * 100}%"></i><span>+${fmt(i.mw, 1)} MW</span></div></div>`).join('') +
+  $('grH').textContent = `수도권 최근 1년 +${fmt(g.total, 1)} MW, 상위 ${g.items.length}곳이 ${fmt(g.items.reduce((t, i) => t + i.mw, 0) / g.total * 100)}%`;
+  $('gr').innerHTML = g.items.slice().sort((a, b) => b.mw - a.mw).map(i => ({...i, dcs: [...new Set(i.dcs)]})).map(i => `<div class="rw"><span><b>${esc(i.sido)} ${esc(i.sgg)}</b>${i.dcs.length ? `<br><span class="small mut">${esc(i.dcs.slice(0, 2).join(', '))}${i.dcs.length > 2 ? ' 외' : ''}</span>` : ''}</span><div class="br a"><i style="width:${i.mw / mx * 100}%"></i><span>+${fmt(i.mw, 1)} MW</span></div></div>`).join('') +
     `<div class="rw"><span class="mut">그 밖의 지역</span><span class="small mut">${g.rest >= 0 ? '+' : ''}${fmt(g.rest, 1)} MW</span></div>`;
 
   const P = M.power, cnt = {}; S.forEach(s => { cnt[s.sido] = (cnt[s.sido] || 0) + 1; });
   const sids = Object.keys(P.selfSufficiency).sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0) || P.selfSufficiency[b] - P.selfSufficiency[a]);
   const mS = Math.max(...Object.values(P.selfSufficiency)), mH = Math.max(...Object.values(P.headroomSido));
   $('mx').innerHTML = `<div class="h"><span>시 · 도</span><span>전력자립도(${P.selfYear}년, 점선 100%)</span><span>345kV 변전소 남은 여유</span><span style="text-align:right">인허가</span></div>` +
-    sids.map(k => { const s = P.selfSufficiency[k], h = P.headroomSido[k] ?? 0; return `<div class="rw"><b>${esc(k)}</b><div class="br a"><i style="width:${s / mS * 100}%"></i><span class="mk" style="left:${100 / mS * 100}%"></span><span>${fmt(s, 0)}%</span></div><div class="br b"><i style="width:${h / mH * 100}%"></i><span>${h ? fmt(h) + ' MW' : '여유 없음'}</span></div><span style="text-align:right;font-weight:600">${cnt[k] || 0}</span></div>`; }).join('');
+    sids.map(k => { const s = P.selfSufficiency[k], h = P.headroomSido[k] ?? 0; return `<div class="rw"><b>${esc(k)}</b><div class="br"><i style="width:${s / mS * 100}%"></i><span class="mk" style="left:${100 / mS * 100}%"></span><span>${fmt(s, 0)}%</span></div><div class="br b"><i style="width:${h / mH * 100}%"></i><span>${h ? fmt(h) + ' MW' : '여유 없음'}</span></div><span style="text-align:right;font-weight:600">${cnt[k] || 0}</span></div>`; }).join('');
   const tight = sids.filter(k => (cnt[k] || 0) >= 10 && P.selfSufficiency[k] < 100).map(k => `${k} ${fmt(P.selfSufficiency[k])}%`);
-  $('powH').textContent = '전력: 어디서 실제로 돌기 시작했나';
   $('mxNote').textContent = `인허가가 10건 넘게 몰린 곳 중 자립도 100% 미만: ${tight.join(', ') || '없음'}. 자립도 = 지역 발전량 ÷ 지역 판매량. 변전소 여유는 여러 시 · 도를 맡는 변전소를 각 시 · 도에 모두 더한 참고값(기준 ${P.headroomUpdated})이며, 실제 공급 가능 여부는 한전 검토로 정해집니다.`;
 }
 function renderIct() {
   if (!M) return;
   const k = $('ictSd').value || '전국', ys = k === '전국' ? M.ict.nat : M.ict.sido[k], ms = M.ict.months;
-  const svg = $('ictC'), W = svg.clientWidth || 500, H = 260, L = 50, B = 26, T = 22;
+  const svg = $('ictC'), W = svg.clientWidth || 500, H = innerWidth < 601 ? 260 : 440, L = 46, B = 26, T = 22;
+  svg.setAttribute('height', H);
   const vals = ys.filter(v => v != null), mx = nice(Math.max(...vals));
   const X = i => L + (W - L - 8) * i / (ms.length - 1), Y = v => T + (H - T - B) * (1 - v / mx);
   let h = '';
@@ -373,7 +381,7 @@ function renderIct() {
   ms.forEach((m, i) => { if (m.endsWith('-01') && (+m.slice(0, 4)) % 2 === 0) h += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${m.slice(0, 4)}</text>`; });
   let d = ''; ys.forEach((v, i) => { if (v == null) return; d += (d ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); });
   const li = ys.length - 1;
-  h += `<path class="ln" d="${d}"/><circle cx="${X(li)}" cy="${Y(ys[li])}" r="4" fill="var(--em-ink)"/><text x="${X(li) - 6}" y="${Y(ys[li]) - 10}" text-anchor="end" style="fill:var(--ink);font-weight:600">${fmt(ys[li])} MW</text>`;
+  h += `<path class="ln" d="${d}"/><circle cx="${X(li)}" cy="${Y(ys[li])}" r="4" fill="var(--b2)"/><text x="${X(li) - 6}" y="${Y(ys[li]) - 10}" text-anchor="end" style="fill:var(--ink);font-weight:600">${fmt(ys[li])} MW</text>`;
   h += `<line class="hx" id="hx" y1="${T}" y2="${H - B}" style="display:none"/><rect class="hit" x="${L}" y="${T}" width="${W - L}" height="${H - T - B}"/>`;
   h += `<text x="${L - 6}" y="${T - 10}" text-anchor="end" style="font-size:12px">MW</text>`;
   svg.innerHTML = h;
@@ -382,14 +390,15 @@ function renderIct() {
 }
 
 /* ---------- 제도 · 기사 ---------- */
-let tag = '전체', newsN = 12;
+let tag = '전체', newsN = 6, tlN = innerWidth < 601 ? 5 : 11;
 function renderPolicy() {
   const tags = ['전체', ...new Set(M.timeline.map(t => t.tag))];
   $('tags').innerHTML = tags.map(t => `<button data-tag="${esc(t)}" aria-pressed="${t === tag}">${esc(t)}</button>`).join('');
-  $('tags').onclick = e => { const b = e.target.closest('button'); if (!b) return; tag = b.dataset.tag; renderPolicy(); };
+  $('tags').onclick = e => { const b = e.target.closest('button'); if (!b) return; tag = b.dataset.tag; tlN = 11; renderPolicy(); };
   const cls = {'완료': 'done', '진행 중': 'go'};
   const items = M.timeline.filter(t => tag === '전체' || t.tag === tag).slice().sort((a, b) => b.date.localeCompare(a.date));
-  $('tl').innerHTML = items.map(t => `<li class="${cls[t.status] || ''}"><div class="d">${esc(t.date)} · ${esc(t.tag)} · <b>${esc(t.status)}</b></div><a href="${esc(t.url)}" target="_blank" rel="noopener"><b>${esc(t.title)}</b></a><div class="small">${esc(t.summary)} <span class="mut">(${esc(t.src)})</span></div></li>`).join('');
+  $('tlMore').hidden = items.length <= tlN; $('tlMore').textContent = `${items.length - tlN}건 더 보기`; $('tlMore').onclick = () => { tlN = 999; renderPolicy(); };
+  $('tl').innerHTML = items.slice(0, tlN).map(t => `<li class="${cls[t.status] || ''}"><div class="d">${esc(t.date)} · ${esc(t.tag)} · <b>${esc(t.status)}</b></div><a href="${esc(t.url)}" target="_blank" rel="noopener"><b>${esc(t.title)}</b></a><div class="small">${esc(t.summary)} <span class="mut">(${esc(t.src)})</span></div></li>`).join('');
   $('zNote').textContent = M.zonesNote;
   $('zones').innerHTML = M.zones.map(z => `<div class="${z.dc ? 'dc' : ''}"><b>${esc(z.name)}</b><div class="small mut">${esc(z.type)} · ${esc(z.date)}</div><div class="small">${esc(z.desc)}</div>${z.dc ? '<div class="small"><b>데이터센터 전력 공급 명시</b></div>' : ''}</div>`).join('');
   renderNews();
@@ -399,6 +408,10 @@ function renderNews() {
   $('newsMore').hidden = newsN >= M.news.length;
 }
 $('newsMore').onclick = () => { newsN += 20; renderNews(); };
+
+const seen = new Map(), nav = [...document.querySelectorAll('.top nav a, .tabs a')];
+const io = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target.id, e.isIntersecting)); const on = [...document.querySelectorAll('main section')].map(x => x.id).find(id => seen.get(id)); if (on) nav.forEach(a => a.classList.toggle('on', a.hash === '#' + on)); }, {rootMargin: '-90px 0px -55% 0px'});
+document.querySelectorAll('main section').forEach(x => io.observe(x));
 
 load().catch(err => { $('upd').textContent = '데이터를 읽지 못했습니다'; $('h1').textContent = '데이터 파일을 읽지 못했습니다'; $('lede').textContent = String(err.message || err); });
 }
