@@ -311,7 +311,7 @@ $('stallMore').onclick = () => { stN = 999; renderStall(); };
 $('stallB').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); openRow(a.dataset.go, true); });
 
 /* ---------- 계통 대기 ---------- */
-let subMode = 'all', subN = 8;
+let subMode = 'ok', subN = 8;
 // 출처는 기관 · 매체 이름만: 날짜와 괄호 설명을 뗀다
 function brief(o) { return String(o || '').split(/ \d{4}-|\(| - /)[0].trim(); }
 function srcLink(x) { return `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(brief(x.o))}</a>`; }
@@ -330,23 +330,24 @@ function renderGrid() {
   renderSubs();
 }
 function subRows() {
-  const A = {};
-  S.forEach(s => { if (s.stage === '준공' || !s.headroomSubs) return; Object.entries(s.headroomSubs).forEach(([k, v]) => { const a = A[k] = A[k] || {name: k, hr: v, sites: [], cap: 0}; a.sites.push(s); const c = capOf(s); if (c != null) a.cap += c; }); });
-  return Object.values(A).sort((a, b) => b.sites.length - a.sites.length || b.cap - a.cap);
+  const A = {}; M.power.subs.forEach(x => { A[x.name] = {name: x.name, hr: x.mw, sido: x.sido, serves: x.serves, sites: [], cap: 0}; });
+  S.forEach(s => { if (s.stage === '준공' || !s.headroomSubs) return; Object.keys(s.headroomSubs).forEach(k => { const a = A[k]; if (!a) return; a.sites.push(s); const c = capOf(s); if (c != null) a.cap += c; }); });
+  return Object.values(A).sort((a, b) => b.hr - a.hr || b.sites.length - a.sites.length || b.cap - a.cap);
 }
 function renderSubs() {
-  const all = subRows(), rows = subMode === 'zero' ? all.filter(a => !a.hr) : all;
+  const all = subRows(), ok = all.filter(a => a.hr), no = all.filter(a => !a.hr), rows = subMode === 'ok' ? ok : subMode === 'zero' ? no : all;
   const names = a => [...new Map(a.sites.map(s => [s.name, s])).values()];
-  $('subB').innerHTML = rows.slice(0, subN).map(a => `<tr><td><b>${esc(a.name)}</b></td><td class="n${a.hr ? '' : ' zero'}">${a.hr ? fmt(a.hr) : '여유 없음'}</td><td class="n">${a.sites.length}곳</td><td class="n">${a.cap ? fmt(a.cap) : ''}</td><td class="small">${names(a).slice(0, 3).map(s => `<a href="#list" data-go="${esc(s.id)}">${esc(s.name)}</a>`).join(', ')}${a.sites.length > 3 ? ` 외 ${a.sites.length - Math.min(3, names(a).length)}곳` : ''}</td></tr>`).join('');
+  const area = a => a.serves.length ? `${esc(a.serves.slice(0, 4).join(', '))}${a.serves.length > 4 ? ` 외 ${a.serves.length - 4}곳` : ''}` : '';
+  $('subB').innerHTML = rows.slice(0, subN).map(a => `<tr><td><b>${esc(a.name)}</b> <span class="small mut">${esc(a.sido)}</span></td><td class="n ${a.hr ? 'ok' : 'zero'}">${a.hr ? fmt(a.hr) : '여유 없음'}</td><td class="small">${area(a)}</td><td class="n">${a.sites.length ? `${a.sites.length}곳` : '없음'}</td><td class="n">${a.cap ? fmt(a.cap) : ''}</td><td class="small">${names(a).slice(0, 3).map(s => `<a href="#list" data-go="${esc(s.id)}">${esc(s.name)}</a>`).join(', ')}${a.sites.length > 3 ? ` 외 ${a.sites.length - Math.min(3, names(a).length)}곳` : ''}</td></tr>`).join('');
+  [['subOk', `여유 있음 ${ok.length}`], ['subZero', `여유 없음 ${no.length}`], ['subAll', `전체 ${all.length}`]].forEach(([k, t]) => { $(k).textContent = t; });
   $('subMore').hidden = rows.length <= subN; $('subMore').textContent = `변전소 ${rows.length - subN}곳 더 보기`;
   const open = S.filter(s => s.stage !== '준공'), z = open.filter(s => s.headroom === 0), nz = open.filter(s => s.headroom == null);
-  const zc = z.reduce((t, s) => t + (capOf(s) || 0), 0);
-  $('subH').textContent = `여유 없는 변전소 관할에 미준공 ${z.length}곳이 몰려 있다`;
-  $('subNote').textContent = `미준공 ${open.length}곳 중 관할 변전소 여유가 없는 곳 ${z.length}곳(확인 용량 합 약 ${fmt(zc)}MW, 수전 · IT 기준 섞임), 관할 변전소 정보가 없는 곳 ${nz.length}곳. 한 사업장을 여러 변전소가 맡으면 각 변전소에 모두 셉니다. 변전소 여유 기준 ${M.power.headroomUpdated}.`;
+  const zc = z.reduce((t, s) => t + (capOf(s) || 0), 0), free = ok.filter(a => !a.sites.length).length;
+  $('subH').textContent = `여유 있는 변전소 ${ok.length}곳, 그중 ${free}곳은 관할에 미준공 데이터센터가 없다`;
+  $('subNote').textContent = `미준공 ${open.length}곳 중 관할 변전소 여유가 없는 곳 ${z.length}곳(확인 용량 합 약 ${fmt(zc)}MW, 수전 · IT 기준 섞임), 관할 변전소 정보가 없는 곳 ${nz.length}곳. 한 사업장을 여러 변전소가 맡으면 각 변전소에 모두 셉니다. 변전소 이름 옆 시 · 도는 변전소가 있는 곳입니다. 변전소 여유 기준 ${M.power.headroomUpdated}.`;
 }
 $('subMore').onclick = () => { subN = 999; renderSubs(); };
-$('subAll').onclick = () => { subMode = 'all'; press($('subAll'), [$('subZero')]); renderSubs(); };
-$('subZero').onclick = () => { subMode = 'zero'; press($('subZero'), [$('subAll')]); renderSubs(); };
+[['subOk', 'ok'], ['subZero', 'zero'], ['subAll', 'all']].forEach(([k, m], i, xs) => { $(k).onclick = () => { subMode = m; press($(k), xs.filter(x => x[0] !== k).map(x => $(x[0]))); renderSubs(); }; });
 $('subB').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); openRow(a.dataset.go, true); });
 
 /* ---------- 전력 ---------- */

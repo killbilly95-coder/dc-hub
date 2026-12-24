@@ -168,7 +168,7 @@ textarea{width:100%;min-height:80px;border:0;border-radius:14px;padding:12px;bac
 .gfig b{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
 .gfig .k{font-weight:600;font-size:14px;margin-top:6px}.gfig .s{font-size:12px;color:var(--mut)}
 .hist{font-size:14px}.hist div{padding:8px 0;border-bottom:1px solid var(--line)}.hist div:last-child{border:0}
-#subT td.zero{color:var(--warn);font-weight:700}
+#subT td.zero{color:var(--warn);font-weight:700}#subT td.ok{color:var(--ok);font-weight:700}
 
 /* 전력 */
 .mx .h,.mx .rw{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,1fr) 48px;gap:12px;align-items:center}
@@ -331,9 +331,9 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
   <div class="card hist" id="hist"></div>
   <div style="margin:26px 0 12px"><p class="find" id="subH"></p>
     <p class="small mut">인허가 목록과 한전 345kV 변전소 여유를 이어 붙여 계산한 값입니다. 이미 공급 승낙을 받은 사업장 몫은 여유에서 빠져 있으므로 두 값을 빼서 읽으면 안 됩니다.</p>
-    <div class="seg" role="group" aria-label="변전소 보기" style="margin-top:6px"><button id="subAll" aria-pressed="true">전체</button><button id="subZero" aria-pressed="false">여유 없음만</button></div></div>
+    <div class="seg" role="group" aria-label="변전소 보기" style="margin-top:6px"><button id="subOk" aria-pressed="true">여유 있음</button><button id="subZero" aria-pressed="false">여유 없음</button><button id="subAll" aria-pressed="false">전체</button></div></div>
   <div class="card tcard"><div class="scroll"><table class="stack" id="subT">
-    <thead><tr><th>변전소(345kV)</th><th class="n">남은 여유(MW)</th><th class="n">관할 미준공 사업장</th><th class="n">그중 확인 용량(MW)</th><th>사업장</th></tr></thead>
+    <thead><tr><th>변전소(345kV)</th><th class="n">남은 여유(MW)</th><th>관할 지역</th><th class="n">미준공 사업장</th><th class="n">확인 용량(MW)</th><th>사업장</th></tr></thead>
     <tbody id="subB"></tbody>
   </table></div></div>
   <button id="subMore" class="more" hidden></button>
