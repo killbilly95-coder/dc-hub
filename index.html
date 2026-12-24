@@ -233,7 +233,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
 </section>
 
 <section class="sec" id="trend">
-  <div class="sh"><h2>데이터센터 허가 · 착공 · 준공 추이</h2><span>국토교통부 건축HUB · 2020년 이후 대장</span></div>
+  <div class="sh"><h2>데이터센터 허가 · 착공 · 준공 추이</h2><span>국토교통부</span></div>
   <div class="two">
     <div class="card">
       <div class="ctl">
@@ -262,7 +262,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
 </section>
 
 <section class="sec" id="list">
-  <div class="sh"><h2>데이터센터 인허가 목록</h2><span>층별 용도에 '데이터센터'가 들어간 허가 대장</span></div>
+  <div class="sh"><h2>데이터센터 인허가 목록</h2><span>국토교통부 · 한국전력 · 언론 보도</span></div>
   <div class="ctl">
     <div class="seg" id="stg" role="group" aria-label="단계"></div>
     <select id="sd" aria-label="시도"></select>
@@ -287,11 +287,11 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
     <tbody id="tb"></tbody>
   </table></div></div>
   <button id="more" class="more" hidden>더 보기</button>
-  <p class="small mut">행을 누르면 용량 근거 · 관련 기사 · 내 메모가 열립니다. 용량은 기사 · 운영사 발표 · 공개 보고서에서 확인된 값만 적습니다. 수전 = 한전에서 받는 전력, IT = 서버용 전력. 변전소 여유는 그 시 · 군 · 구를 맡은 345kV 변전소의 남은 공급 여유(한전 전력공급 여유지도)로, '–'는 남은 여유 없음입니다.</p>
+  <p class="small mut">층별 용도에 '데이터센터'가 들어간 허가만 모았습니다. 행을 누르면 용량 근거 · 관련 기사 · 내 메모가 열립니다. 용량은 기사 · 운영사 발표 · 공개 보고서에서 확인된 값만 적습니다. 수전 = 한전에서 받는 전력, IT = 서버용 전력. 변전소 여유는 그 시 · 군 · 구를 맡은 345kV 변전소의 남은 공급 여유로, '–'는 남은 여유 없음입니다.</p>
 </section>
 
 <section class="sec" id="pipe">
-  <div class="sh"><h2>권역별 준공 예정 물량</h2><span>착공일 + 공사 기간으로 추정 · 대장에는 준공 예정일이 없음</span></div>
+  <div class="sh"><h2>권역별 준공 예정 물량</h2><span>국토교통부 · 추정치</span></div>
   <div class="card">
     <p class="find" id="pipeH"></p>
     <div class="ctl" style="margin-top:12px">
@@ -305,7 +305,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
 </section>
 
 <section class="sec" id="stall">
-  <div class="sh"><h2>장기 미착공</h2><span>허가 후 1년 넘게 착공 기록이 없는 사업장</span></div>
+  <div class="sh"><h2>장기 미착공</h2><span>국토교통부</span></div>
   <div class="card">
     <p class="find" id="stallH"></p>
     <div class="two" style="margin-top:10px">
@@ -322,7 +322,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
 </section>
 
 <section class="sec" id="grid">
-  <div class="sh"><h2>계통 대기</h2><span id="gridV"></span></div>
+  <div class="sh"><h2>계통 대기</h2><span>한국전력 · 언론 보도</span></div>
   <div class="two">
     <div class="card"><p class="find" id="gridH"></p><p class="small mut" id="gridSub"></p><h3 id="fnH" style="margin-top:14px"></h3><div class="fn" id="fn"></div><p class="small mut" id="fnSrc"></p></div>
     <div class="card"><h3 style="margin-bottom:14px">심사 기준 변화</h3><ul class="tl" id="rules"></ul></div>
@@ -358,7 +358,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
 </section>
 
 <section class="sec" id="policy">
-  <div class="sh"><h2>제도 · 일정과 기사</h2><span>정부 · 국회 발표와 언론 보도</span></div>
+  <div class="sh"><h2>제도 · 일정과 기사</h2><span>정부 발표 · 언론 보도</span></div>
   <div class="two" style="align-items:start">
     <div class="card"><div class="ctl"><div class="seg" id="tags"></div></div><ul class="tl" id="tl"></ul><button id="tlMore" class="more" hidden></button></div>
     <div>
@@ -372,16 +372,15 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
 <footer id="about"><div class="wrap">
   <div class="cols"><div>
     <h3>출처</h3>
-    <p class="small">국토교통부 건축HUB 건축인허가정보(공공데이터포털), 한국전력 전력데이터 개방포털(산업분류별 전력사용량), 한국전력거래소 EPSIS(지역별 발전량), 한전 전력공급 여유지도, 정부 · 국회 발표와 언론 보도. 지도 경계: southkorea/southkorea-maps(통계청 2013 경계 단순화본).</p>
-    <p class="small" id="seedNote"></p>
+    <p class="small">국토교통부 · 한국전력 · 한국전력거래소 · 통계청(지도) · 정부 발표 · 언론 보도</p>
   </div>
   <div>
     <h3>갱신</h3>
-    <p class="small">인허가는 매주 월요일 새벽에 자동으로 갱신합니다. 용량, 전력 사용량, 변전소 여유, 제도 일정, 기사는 확인한 뒤 직접 고칩니다.</p>
+    <p class="small">인허가는 매주 월요일, 나머지는 수시로 갱신합니다.</p>
   </div>
   <div>
     <h3>이용 안내</h3>
-    <p class="small">공개 자료를 자동으로 모은 개인 참고용 화면입니다. 누락 · 오기가 있을 수 있으니 세움터 건축물대장과 각 기관 원문으로 확인하세요. 투자 권유나 의사결정의 근거가 아닙니다.</p>
+    <p class="small">공개 자료를 모은 개인 참고용 화면입니다. 누락 · 오기가 있을 수 있으니 세움터 건축물대장과 각 기관 원문으로 확인하세요. 투자 권유나 의사결정의 근거가 아닙니다.</p>
   </div>
 </div></div></footer>
 <nav class="tabs" aria-label="바로 가기"><a href="#sum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h7V4H4zM13 20h7V4h-7zM4 20h7v-5H4z"/></svg>요약</a><a href="#list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>목록</a><a href="#pipe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>준공 예정</a><a href="#grid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>계통</a><a href="#policy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>제도</a></nav>

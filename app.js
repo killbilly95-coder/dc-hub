@@ -38,7 +38,6 @@ async function load() {
   const get = async p => { const r = await fetch(p); if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); };
   [S, M, G, R] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json')]);
   const pu = String(M.permits.updated || ''); $('upd').textContent = `인허가 기준 ${pu.length === 8 ? `${pu.slice(0, 4)}-${pu.slice(4, 6)}-${pu.slice(6)}` : M.built}`;
-  $('seedNote').textContent = `처음 목록과 용량은 공개된 현황 자료(${M.seed.date} 기준)를 옮긴 것이고, 인허가 날짜와 새 사업장은 매주 월요일에 다시 받습니다.`;
   renderHero(); renderMapBase(); renderTrend(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
 }
 
@@ -193,7 +192,7 @@ function row(s) {
     <td class="dt">${day(s.permit)}</td><td class="dt">${day(s.start)}</td><td class="dt">${day(s.done)}</td>
     <td><span class="st ${ST[s.stage]}">${esc(s.stage)}</span></td></tr>` + (s.id === openId ? detail(s) : '');
 }
-function links(xs) { return xs.length ? `<ul>${xs.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> <span class="small mut">${esc(x.o || '')} ${esc((x.d || '').slice(0, 10))}</span></li>`).join('')}</ul>` : '<p class="small mut">없음</p>'; }
+function links(xs) { return xs.length ? `<ul>${xs.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> <span class="small mut">${esc(brief(x.o))} ${esc((x.d || '').slice(0, 10))}</span></li>`).join('')}</ul>` : '<p class="small mut">없음</p>'; }
 function detail(s) {
   const memo = store.get('memo.' + s.id, '');
   const subs = s.headroomSubs ? Object.entries(s.headroomSubs).map(([k, v]) => `${esc(k)} ${v ? fmt(v) + 'MW' : '여유 없음'}`).join(', ') : '정보 없음';
@@ -280,7 +279,7 @@ function renderPipe() {
   const nearCap = yrs.reduce((t, y) => t + (cell['수도권|' + y]?.s.length || 0), 0);
   $('pipeH').textContent = `${yrs[0]}~${yrs[1]}년 준공 예상 ${near}곳, 그중 수도권 ${nearCap}곳${pre ? '(착공 전 포함)' : ''}`;
   $('pipeDurL').textContent = `신축 공사 기간 가정 ${dur}개월 (실제 준공 ${P.nwN}건 중앙값 ${fmt(P.nw, 1)}개월)`;
-  $('pipeNote').textContent = `증축 · 대수선 · 용도변경은 실제 중앙값 ${fmt(P.ot, 1)}개월(${P.otN}건)을 씁니다. '예정일 지남'은 추정 준공일이 오늘보다 앞선 공사 중 사업장으로, 지연됐거나 사용승인이 아직 대장에 안 올라온 곳입니다.${pre ? ` 착공 전은 허가 후 ${fmt(P.ps, 1)}개월(중앙값)에 착공한다고 보고, 그 날짜가 이미 지났으면 오늘 착공으로 봅니다.` : ''} 확인 용량은 용량(MW)이 확인된 사업장만 더한 값(수전 · 기준 미표기 섞임, IT 전용 값 제외). 시장 참고: CBRE 집계(2026.7) 수도권 공급 예정 물량의 선임차 완료 비율 2027년 16.0%, 2028년 23.5%(블록미디어 2026-09-18).`;
+  $('pipeNote').textContent = `착공일에 공사 기간을 더해 추정한 값입니다(대장에는 준공 예정일이 없음). 증축 · 대수선 · 용도변경은 실제 중앙값 ${fmt(P.ot, 1)}개월(${P.otN}건)을 씁니다. '예정일 지남'은 추정 준공일이 오늘보다 앞선 공사 중 사업장으로, 지연됐거나 사용승인이 아직 대장에 안 올라온 곳입니다.${pre ? ` 착공 전은 허가 후 ${fmt(P.ps, 1)}개월(중앙값)에 착공한다고 보고, 그 날짜가 이미 지났으면 오늘 착공으로 봅니다.` : ''} 확인 용량은 용량(MW)이 확인된 사업장만 더한 값(수전 · 기준 미표기 섞임, IT 전용 값 제외). 시장 참고: CBRE 집계(2026.7) 수도권 공급 예정 물량의 선임차 완료 비율 2027년 16.0%, 2028년 23.5%(블록미디어).`;
 }
 document.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { pm = b.dataset.pm; document.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderPipe(); });
 $('pipePre').onclick = () => { pre = !pre; $('pipePre').setAttribute('aria-pressed', pre); renderPipe(); };
@@ -313,20 +312,21 @@ $('stallB').addEventListener('click', e => { const a = e.target.closest('[data-g
 
 /* ---------- 계통 대기 ---------- */
 let subMode = 'all', subN = 8;
-function srcLink(x) { return `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.o)}</a>`; }
+// 출처는 기관 · 매체 이름만: 날짜와 괄호 설명을 뗀다
+function brief(o) { return String(o || '').split(/ \d{4}-|\(| - /)[0].trim(); }
+function srcLink(x) { return `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(brief(x.o))}</a>`; }
 function renderGrid() {
   const F = R.funnel, top = F.steps[0], last = F.steps[F.steps.length - 1];
   $('gridH').textContent = `수도권 데이터센터 전력 신청 ${fmt(top.n)}건 중 최종 승인 ${fmt(last.n)}건`;
   $('gridSub').textContent = `${F.title}, ${F.period}. 건수 기준 ${fmt(last.n / top.n * 100, 1)}%(${last.n} ÷ ${top.n}), 용량 기준 ${fmt(last.mw / top.mw * 100, 1)}%(${fmt(last.mw)}MW ÷ ${fmt(top.mw)}MW).`;
-  $('gridV').textContent = `${R.verify}`;
   $('fnH').textContent = `전력계통영향평가 단계별 통과(${F.period})`;
   const bar = (o, cls) => { const w = o.n / top.n * 100; return `<div class="rw"><div class="lab">${esc(o.k)} <b>${fmt(o.n)}건</b><small>${fmt(w, 1)}%${o.mw ? ' · ' + fmt(o.mw) + 'MW' : ''}</small></div><div class="bx${cls ? ' ' + cls : ''}"><i style="width:${w}%"></i></div></div>`; };
   $('fn').innerHTML = F.steps.map(o => bar(o, '')).join('') + bar(F.reject, 'no');
-  $('fnSrc').innerHTML = `${esc(F.note || '')}<br>출처: ` + F.src.map(x => `${srcLink(x)} ${esc(x.d)}`).join(' · ');
+  $('fnSrc').innerHTML = `${esc(F.note || '')}<br>출처: ` + F.src.map(srcLink).join(' · ');
   const cl = {'완료': 'done'};
   $('rules').innerHTML = R.rules.map(r => `<li class="${cl[r.status] || ''}"><div class="d">${esc(r.d)} · <b>${esc(r.status)}</b></div>${r.u ? `<a href="${esc(r.u)}" target="_blank" rel="noopener"><b>${esc(r.t)}</b></a>` : `<b>${esc(r.t)}</b>`}${r.s ? `<div class="small">${esc(r.s)}</div>` : ''}</li>`).join('');
   $('gfig').innerHTML = R.figures.map(f => `<div><b>${esc(f.v)}</b><div class="k">${esc(f.k)}</div><div class="s">${esc(f.sub)}</div><div class="s">${srcLink(f.src)}</div></div>`).join('');
-  $('hist').innerHTML = R.history.map(h => `<div><b>${esc(h.period)}</b> · ${esc(h.k)}${h.rate ? ` <b>${esc(h.rate)}</b>` : ''} <span class="small">(${srcLink(h.src)})</span>${h.ok === false ? ' <span class="tag">원문 미확인</span>' : ''}</div>`).join('');
+  $('hist').innerHTML = R.history.map(h => `<div><b>${esc(h.period)}</b> · ${esc(h.k)}${h.rate ? ` <b>${esc(h.rate)}</b>` : ''} <span class="small mut">${srcLink(h.src)}</span>${h.ok === false ? ' <span class="tag">원문 미확인</span>' : ''}</div>`).join('');
   renderSubs();
 }
 function subRows() {
@@ -398,13 +398,13 @@ function renderPolicy() {
   const cls = {'완료': 'done', '진행 중': 'go'};
   const items = M.timeline.filter(t => tag === '전체' || t.tag === tag).slice().sort((a, b) => b.date.localeCompare(a.date));
   $('tlMore').hidden = items.length <= tlN; $('tlMore').textContent = `${items.length - tlN}건 더 보기`; $('tlMore').onclick = () => { tlN = 999; renderPolicy(); };
-  $('tl').innerHTML = items.slice(0, tlN).map(t => `<li class="${cls[t.status] || ''}"><div class="d">${esc(t.date)} · ${esc(t.tag)} · <b>${esc(t.status)}</b></div><a href="${esc(t.url)}" target="_blank" rel="noopener"><b>${esc(t.title)}</b></a><div class="small">${esc(t.summary)} <span class="mut">(${esc(t.src)})</span></div></li>`).join('');
+  $('tl').innerHTML = items.slice(0, tlN).map(t => `<li class="${cls[t.status] || ''}"><div class="d">${esc(t.date)} · ${esc(t.tag)} · <b>${esc(t.status)}</b></div><a href="${esc(t.url)}" target="_blank" rel="noopener"><b>${esc(t.title)}</b></a><div class="small">${esc(t.summary)} <span class="mut">${esc(brief(t.src))}</span></div></li>`).join('');
   $('zNote').textContent = M.zonesNote;
   $('zones').innerHTML = M.zones.map(z => `<div class="${z.dc ? 'dc' : ''}"><b>${esc(z.name)}</b><div class="small mut">${esc(z.type)} · ${esc(z.date)}</div><div class="small">${esc(z.desc)}</div>${z.dc ? '<div class="small"><b>데이터센터 전력 공급 명시</b></div>' : ''}</div>`).join('');
   renderNews();
 }
 function renderNews() {
-  $('news').innerHTML = M.news.slice(0, newsN).map(n => `<li><a href="${esc(n.u)}" target="_blank" rel="noopener">${esc(n.t)}</a><div class="small mut">${esc(n.o)} · ${esc(n.d.slice(0, 10))}</div></li>`).join('');
+  $('news').innerHTML = M.news.slice(0, newsN).map(n => `<li><a href="${esc(n.u)}" target="_blank" rel="noopener">${esc(n.t)}</a><div class="small mut">${esc(brief(n.o))} · ${esc(n.d.slice(0, 10))}</div></li>`).join('');
   $('newsMore').hidden = newsN >= M.news.length;
 }
 $('newsMore').onclick = () => { newsN += 20; renderNews(); };
