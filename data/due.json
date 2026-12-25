@@ -1,4 +1,4 @@
-{"asOf":"2026-12-24","site":{
+{"asOf":"2026-12-25","site":{
 "경기도 안산시 단원구 성곡동 644-2":{"d": "2028-11-21", "l": "2028년 11월", "s": "아주경제 (착공일 + 공시된 공사 기간 42개월)", "u": "https://www.ajunews.com/view/20250404111855179"},
 "인천광역시 부평구 청천동 414-2":{"d": "2028-07-01", "l": "2028년", "s": "딜북뉴스", "u": "https://www.dealbook.co.kr/esr-waideukeurigunyong-80mw-bupyeong-deiteosenteo-caggong-pdgga-unyeong/"},
 "서울특별시 구로구 오류동 94-11":{"d": "2030-07-01", "l": "2030년 (1단계)", "s": "ㅍㅍㅅㅅ", "u": "https://www.ppss.kr/news/articleView.html?idxno=326386"},
@@ -15,5 +15,12 @@
 "경기도 용인시 처인구 이동읍 덕성리 448-5":{"d": "2028-07-01", "l": "2028년", "s": "하나증권", "u": "https://file.hanaw.com/download/research/FileServer/WEB/industry/industry/2026/11/06/DCC2_261109_.pdf"},
 "경기도 파주시 월롱면 덕은리 1239-1":{"d": "2027-06-15", "l": "2027년 6월", "s": "하나증권", "u": "https://file.hanaw.com/download/research/FileServer/WEB/industry/industry/2026/11/06/DCC2_261109_.pdf"},
 "경기도 김포시 구래동 6877-9":{"d": "2028-10-01", "l": "2028년 하반기", "s": "하나증권", "u": "https://file.hanaw.com/download/research/FileServer/WEB/industry/industry/2026/11/06/DCC2_261109_.pdf"},
+"경상남도 창원시 성산구 성주동 27":{"d": "2028-07-15", "l": "2028년 7월 (일부 가동)", "s": "이투데이", "u": "https://www.etoday.co.kr/news/view/2652386"},
+"서울특별시 구로구 개봉동 166-2":{"d": "2028-07-01", "l": "2028년", "s": "딜사이트", "u": "https://dealsite.co.kr/articles/134572"},
+"경기도 용인시 수지구 죽전동 23-11":{"d": "2027-05-15", "l": "2027년 2분기 (개소)", "s": "바이라인네트워크", "u": "https://byline.network/2026/06/9-459/"},
 "서울특별시 강남구 대치동 999-8":{"d": "2029-02-15", "l": "2029년 2월", "s": "딜사이트", "u": "https://dealsite.co.kr/articles/171080"}
+},"memo":{
+"충청북도 충주시 산척면 송강리 블록":{"id": "1000000000000000229306", "t": "시공사 교체로 멈췄다가 2025년 11월 공사 재개 보도. 새 준공 시점은 발표 없음", "s": "뉴스1", "u": "https://www.news1.kr/local/sejong-chungbuk/5991566"},
+"인천광역시 서해구 가좌동 585-49":{"t": "2026년 하반기 준공 예정으로 보도됐으나 대장에 준공 기록 없음", "s": "중부일보", "u": "https://www.joongboo.com/news/articleView.html?idxno=363694827"},
+"충청남도 홍성군 홍북읍 신경리 블록":{"id": "1182100098362", "t": "2026년 9월 다른 사업자가 같은 크기 부지에 2029년까지 짓는 협약 체결. 투자는 미확정", "s": "충청투데이", "u": "https://www.cctoday.co.kr/news/articleView.html?idxno=2239024"}
 }}
