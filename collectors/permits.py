@@ -16,10 +16,12 @@
 환경변수 DATA_GO_KR_KEY 에 일반 인증키가 필요하다.
 """
 import argparse, csv, json, os, pathlib, sys, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SITES = ROOT / "data" / "sites.json"
 META = ROOT / "data" / "meta.json"
+CHANGES = ROOT / "data" / "changes.json"   # 갱신 때마다 새로 확인된 허가 · 착공 · 준공. 화면의 "최근 변동"이 읽는다
 BASE = os.environ.get("ARCH_API_BASE", "https://apis.data.go.kr/1613000/ArchPmsHubService")
 BASIS, FLOOR = "getApBasisOulnInfo", "getApFlrOulnInfo"
 NEED = {BASIS: ["mgmPmsrgstPk", "mainPurpsCdNm", "archPmsDay", "realStcnsDay", "useAprDay", "archGbCdNm", "totArea", "platPlc", "bldNm", "bun", "ji"],
@@ -47,9 +49,8 @@ def call(op, **params):
         sys.exit("DATA_GO_KR_KEY 환경변수가 없습니다.")
     q = urllib.parse.urlencode({"serviceKey": key, "_type": "json", "numOfRows": ROWS, **params})
     last = ""
-    for attempt in range(4):
-        if attempt:
-            time.sleep(2 * attempt)
+    for wait in (0, 2, 5, 15, 40, 90):  # 서버가 잠깐 빈 응답을 줄 때가 있어 간격을 늘려 다시 부른다
+        time.sleep(wait)
         calls += 1
         try:
             with urllib.request.urlopen(f"{BASE}/{op}?{q}", timeout=30) as r:
@@ -159,29 +160,40 @@ def areas(sites, path):
 
 
 def scan(sites, since, path):
-    have, new = {s["id"] for s in sites}, []
-    for sgg_cd, bjd, sgg, dong in areas(sites, path):
-        for b in paged(BASIS, sigunguCd=sgg_cd, bjdongCd=bjd):
-            pk = str(b.get("mgmPmsrgstPk"))
-            if pk in have or (b.get("mainPurpsCdNm") or "").strip() != "방송통신시설" or str(b.get("archPmsDay") or "0") < since:
-                continue
-            bun, ji = str(b.get("bun") or "").zfill(4), str(b.get("ji") or "").zfill(4)
-            # 층별 조회는 관리번호로 거를 수 없어 같은 번지의 모든 허가가 온다 → 관리번호로 직접 거른다
-            dc = [f for f in paged(FLOOR, sigunguCd=sgg_cd, bjdongCd=bjd, bun=bun, ji=ji) if str(f.get("mgmPmsrgstPk")) == pk and is_dc(f)]
-            if not dc:
-                continue
-            sido = SIDO.get(sgg_cd[:2], sgg_cd[:2])
-            lot = f"{int(bun)}" + (f"-{int(ji)}" if ji != "0000" else "") if bun.isdigit() and ji.isdigit() else ""
-            rec = {**json.loads(json.dumps(EMPTY)), "id": pk, "code": f"{sgg_cd}-{bjd}-{bun}-{ji}",
-                   "name": (b.get("bldNm") or "").strip() or f"{dong} {lot}".strip(), "kind": (b.get("archGbCdNm") or "신축").strip(),
-                   "sido": sido, "sgg": sgg, "dong": dong, "addr": (b.get("platPlc") or "").strip(),
-                   "region": "수도권" if sido in CAPITAL else "비수도권", "area": num(b.get("totArea")),
-                   "dcArea": round(sum(num(f.get("flrArea")) or 0 for f in dc)), "plot": num(b.get("platArea")), "far": num(b.get("vlRat")),
-                   "permit": None, "start": None, "done": None}
-            update_dates(rec, b)
-            have.add(pk)
-            new.append(rec)
-            print("  +", sido, sgg, rec["name"], rec["permit"], rec["stage"])
+    have = {s["id"] for s in sites}
+    # 한 동씩 차례로 부르면 2시간 제한을 넘겨 네 동씩 같이 받는다. 한 동이라도 실패하면 전체를 멈춘다.
+    with ThreadPoolExecutor(4) as ex:
+        jobs = [ex.submit(scan_area, a, have, since) for a in areas(sites, path)]
+        try:
+            return list({r["id"]: r for j in jobs for r in j.result()}.values())
+        except ApiError:
+            ex.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
+def scan_area(area, have, since):
+    sgg_cd, bjd, sgg, dong = area
+    new = []
+    for b in paged(BASIS, sigunguCd=sgg_cd, bjdongCd=bjd):
+        pk = str(b.get("mgmPmsrgstPk"))
+        if pk in have or (b.get("mainPurpsCdNm") or "").strip() != "방송통신시설" or str(b.get("archPmsDay") or "0") < since:
+            continue
+        bun, ji = str(b.get("bun") or "").zfill(4), str(b.get("ji") or "").zfill(4)
+        # 층별 조회는 관리번호로 거를 수 없어 같은 번지의 모든 허가가 온다 → 관리번호로 직접 거른다
+        dc = [f for f in paged(FLOOR, sigunguCd=sgg_cd, bjdongCd=bjd, bun=bun, ji=ji) if str(f.get("mgmPmsrgstPk")) == pk and is_dc(f)]
+        if not dc:
+            continue
+        sido = SIDO.get(sgg_cd[:2], sgg_cd[:2])
+        lot = f"{int(bun)}" + (f"-{int(ji)}" if ji != "0000" else "") if bun.isdigit() and ji.isdigit() else ""
+        rec = {**json.loads(json.dumps(EMPTY)), "id": pk, "code": f"{sgg_cd}-{bjd}-{bun}-{ji}",
+               "name": (b.get("bldNm") or "").strip() or f"{dong} {lot}".strip(), "kind": (b.get("archGbCdNm") or "신축").strip(),
+               "sido": sido, "sgg": sgg, "dong": dong, "addr": (b.get("platPlc") or "").strip(),
+               "region": "수도권" if sido in CAPITAL else "비수도권", "area": num(b.get("totArea")),
+               "dcArea": round(sum(num(f.get("flrArea")) or 0 for f in dc)), "plot": num(b.get("platArea")), "far": num(b.get("vlRat")),
+               "permit": None, "start": None, "done": None}
+        update_dates(rec, b)
+        new.append(rec)
+        print("  +", sido, sgg, rec["name"], rec["permit"], rec["stage"])
     return new
 
 
@@ -204,6 +216,20 @@ def probe(sites):
     return ok
 
 
+def log_changes(before, sites, day):
+    """갱신 전에 없던 날짜만 적는다. 이미 있던 날짜가 고쳐진 것은 변동으로 보지 않는다."""
+    items = [[s["id"], k, s[k]] for s in sites for k in ("permit", "start", "done") if s.get(k) and not before.get(s["id"], {}).get(k)]
+    if not items:
+        return 0
+    runs = json.loads(CHANGES.read_text(encoding="utf-8"))["runs"] if CHANGES.exists() else []
+    if runs and runs[0]["at"] == day:
+        runs[0]["items"] += items
+    else:
+        runs.insert(0, {"at": day, "items": items})
+    CHANGES.write_text(json.dumps({"runs": runs[:20]}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    return len(items)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--probe", action="store_true")
@@ -216,6 +242,7 @@ def main():
         ap.error("--probe, --refresh, --scan 중 하나는 필요합니다")
     sites = json.loads(SITES.read_text(encoding="utf-8"))
     n0 = len(sites)
+    before = {s["id"]: {k: s.get(k) for k in ("permit", "start", "done")} for s in sites}
     try:
         if a.probe:
             sys.exit(0 if probe(sites) else 1)
@@ -228,8 +255,10 @@ def main():
         sys.exit(f"중단(파일 안 바꿈): {e}")
     sites.sort(key=lambda s: s.get("permit") or "", reverse=True)
     SITES.write_text("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in sites) + "\n]\n", encoding="utf-8")
+    kst = time.gmtime(time.time() + 9 * 3600)
+    print("새로 확인된 변동", log_changes(before, sites, time.strftime("%Y-%m-%d", kst)), "건")
     meta = json.loads(META.read_text(encoding="utf-8"))
-    meta["permits"]["updated"] = time.strftime("%Y%m%d", time.gmtime(time.time() + 9 * 3600))
+    meta["permits"]["updated"] = time.strftime("%Y%m%d", kst)
     META.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"sites.json {n0} → {len(sites)}건, API 호출 {calls}회")
 
