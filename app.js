@@ -16,11 +16,11 @@ function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; c
 function hideTip() { tip.style.display = 'none'; }
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 2200); }
 
-let S = [], M = null, G = null, R = null, AR = null, DP = null, DU = null, MK = null;   // AR 주변 500m, DP 민원 보도, DU 발표된 준공 일정, MK 전기 · 실거래가 · SMP
+let S = [], M = null, G = null, R = null, AR = null, DP = null, DU = null, CH = null, MK = null;   // AR 주변 500m, DP 민원 보도, DU 발표된 준공 일정, CH 수집기가 적은 변동, MK 전기 · 실거래가 · SMP
 const st = Object.assign({stages: [...STAGES], sido: '전체', fav: false, q: '', sort: 'permit', dir: -1}, store.get('filters', {}));
 st.q = st.q || '';
 let stars = new Set(store.get('stars', []));
-const FIRST = innerWidth < 601 ? 10 : 20;
+const PH = innerWidth < 601, FIRST = PH ? 6 : 20;
 let openId = null, shown = FIRST;
 let zoom = 'all', layerDc = true, layerSub = true, layerZone = true;
 let trendMode = 'area', trendRg = '전국';
@@ -36,9 +36,9 @@ function capLabel(s) {
 /* ---------- 데이터 읽기 ---------- */
 async function load() {
   const get = async p => { const r = await fetch(p); if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); };
-  [S, M, G, R, DU] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json'), get('data/due.json').catch(() => null)]);   // 준공 예상 계산에 쓰므로 먼저 읽는다
+  [S, M, G, R, DU, CH] = await Promise.all([get('data/sites.json'), get('data/meta.json'), get('data/map.json'), get('data/grid.json'), get('data/due.json').catch(() => null), get('data/changes.json').catch(() => null)]);   // 준공 예상 계산에 쓰므로 먼저 읽는다
   const pu = String(M.permits.updated || ''); $('upd').textContent = `인허가 기준 ${pu.length === 8 ? `${pu.slice(0, 4)}-${pu.slice(4, 6)}-${pu.slice(6)}` : M.built}`;
-  renderHero(); renderMapBase(); renderTrend(); renderDur(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
+  renderHero(); renderRecent(); renderMapBase(); renderTrend(); renderDur(); renderBySido(); buildFilters(); renderList(); renderPipe(); renderStall(); renderGrid(); renderPower(); renderPolicy();
   // 아래 파일은 없어도 나머지 화면은 그대로
   get('data/reports.json').then(renderReports).catch(() => {});
   get('data/market.json').then(d => { MK = d; renderMarket(); }).catch(() => {});
@@ -313,6 +313,24 @@ function renderRiskNote() {
   $('riskN').textContent = `민원 가능성은 이 사이트에서 정한 기준입니다. 거주 인원 35점, 학교 · 요양시설 거리 20점, 인입경로 15점, 용도지역 15점, 규모 15점을 더해 ${Around.CUT.hi}점 이상 상, ${Around.CUT.mid}점 이상 중, 그 아래 하. ${SRC_W}입니다. 인입경로는 가장 가까운 154kV 변전소까지의 직선으로 추정하며, 실제 선로는 다른 변전소에서 오거나 도로를 따라 돌아갈 수 있습니다. 지금은 상 ${c['상'] || 0} · 중 ${c['중'] || 0} · 하 ${c['하'] || 0} · 확인 전 ${c['확인 전'] || 0}건입니다.`;
 }
 
+/* ---------- 최근 변동 ---------- */
+const EV = [['permit', '허가', 'p'], ['start', '착공', 's'], ['done', '준공', 'd']], RDAY = 90, RN = innerWidth < 601 ? 4 : 6;
+let evK = '', evN = RN;
+function renderRecent() {
+  const from = new Date(Date.parse(today) - RDAY * 864e5).toISOString().slice(0, 10), byId = new Map(S.map(s => [s.id, s]));
+  // 대장에 늦게 올라온 건은 날짜가 오래됐어도 최근 두 번의 갱신에서 새로 확인됐으면 함께 보여준다
+  const add = new Set((CH?.runs || []).slice(0, 2).filter(r => r.at >= from).flatMap(r => r.items.map(([id, k]) => id + k)));
+  const all = []; S.forEach(s => EV.forEach(([k, t, c]) => { const n = add.has(s.id + k); if (s[k] && s[k] <= today && (s[k] > from || n)) all.push({s, k, t, c, d: s[k], n}); }));
+  all.sort((a, b) => b.n - a.n || b.d.localeCompare(a.d));
+  const rows = evK ? all.filter(e => e.k === evK) : all;
+  $('evK').innerHTML = [['', '전체'], ...EV].map(([k, t]) => `<button data-ev="${k}" aria-pressed="${k === evK}">${t} ${k ? all.filter(e => e.k === k).length : all.length}</button>`).join('');
+  $('evB').innerHTML = rows.slice(0, evN).map(e => { const c = capLabel(e.s); return `<li><button data-ev-id="${esc(e.s.id)}"><span class="st ${e.c}">${e.t}</span><span class="w"><b>${esc(e.s.name)}</b>${e.s.kind !== '신축' ? `<span class="tag">${esc(e.s.kind)}</span>` : ''}${e.n ? '<span class="tag new">새로 확인</span>' : ''}<small>${esc(e.s.sido)} ${esc(e.s.sgg)} · ${fmt(e.s.area)}㎡${c ? ` · ${esc(c)}MW` : ''}</small></span><span class="dt">${esc(e.d)}</span></button></li>`; }).join('') || '<li class="mut small">해당하는 변동이 없습니다.</li>';
+  $('evMore').hidden = rows.length <= evN; $('evMore').textContent = `${rows.length - evN}건 더 보기`;
+}
+$('evK').onclick = e => { const b = e.target.closest('button'); if (!b) return; evK = b.dataset.ev; evN = RN; renderRecent(); };
+$('evB').onclick = e => { const b = e.target.closest('[data-ev-id]'); if (b) openRow(b.dataset.evId, true); };
+$('evMore').onclick = () => { evN = 999; renderRecent(); };
+
 /* ---------- 목록 ---------- */
 function filtered() {
   const q = st.q.trim().toLowerCase();
@@ -320,7 +338,7 @@ function filtered() {
     (!q || [s.name, s.addr, s.capText, s.kind].join(' ').toLowerCase().includes(q)));
 }
 function sorted(rows) {
-  const k = st.sort, d = st.dir, val = s => k === 'cap' ? capOf(s) : k === 'stage' ? STAGES.indexOf(s.stage) : k === 'risk' ? riskSort(riskOf(s)) : s[k];
+  const k = st.sort, d = st.dir, val = s => k === 'cap' ? capOf(s) : k === 'stage' ? STAGES.indexOf(s.stage) : k === 'risk' ? riskSort(riskOf(s)) : k === 'done' ? s.done || dueDay(s) : s[k];
   return rows.slice().sort((a, b) => { const x = val(a), y = val(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * d; });
 }
 function buildFilters() {
@@ -341,10 +359,17 @@ $('fav').onclick = () => { st.fav = !st.fav; $('fav').setAttribute('aria-pressed
 document.querySelectorAll('th button').forEach(b => b.onclick = () => { const k = b.dataset.k; st.dir = st.sort === k ? -st.dir : (k === 'name' || k === 'sido' ? 1 : -1); st.sort = k; changed(); });
 
 function dateCell(v) { return v ? esc(v.slice(2).replace(/-/g, '.')) : ''; }
+// 준공 전이면 예상일. 발표된 일정은 발표된 말 그대로, 추정은 연-월까지만
+const dueDay = s => { const e = dueOf(s); return e ? `${e.end.getFullYear()}-${String(e.end.getMonth() + 1).padStart(2, '0')}-${String(e.end.getDate()).padStart(2, '0')}` : null; };
+function dueText(s) {
+  const e = dueOf(s); if (!e) return null;
+  const late = e.end < new Date(today);
+  return e.lab ? [e.lab, late ? '발표 · 지남' : '발표', late, e] : [dueDay(s).slice(0, 7), late ? '추정 · 지남' : '추정', late, e];
+}
 function row(s) {
   const f = v => fmt(v, v % 1 ? 1 : 0), sub = s.headroomSubs ? Object.entries(s.headroomSubs).map(([k, v]) => `${esc(k)} ${v ? fmt(v) : '–'}`).join(' · ') : '';
   const basis = [s.capMw != null && s.capIt != null ? `IT ${f(s.capIt)}` : '', s.capMw == null ? 'IT 기준' : s.capBasis === '수전' ? '수전 기준' : s.capBasis && s.capBasis !== '미표기' ? `${esc(s.capBasis)} 기준` : '기준 미표기', s.capAuto ? '기사 제목' : ''].filter(Boolean).join(' · ');
-  const day = v => v ? esc(v) : '–';
+  const day = v => v ? esc(v) : '–', du = dueText(s);
   return `<tr class="r${s.id === openId ? ' open' : ''}" data-id="${esc(s.id)}">
     <td><button class="star" aria-label="관심 표시" aria-pressed="${stars.has(s.id)}" data-star="${esc(s.id)}">${stars.has(s.id) ? '★' : '☆'}</button></td>
     <td><span class="nm">${esc(s.name)}</span>${s.kind !== '신축' ? `<span class="tag">${esc(s.kind)}</span>` : ''}<small>대지 ${s.plot ? fmt(s.plot) + '㎡' : '–'}${s.zone ? ' · ' + esc(s.zone) : ''}</small></td>
@@ -352,17 +377,22 @@ function row(s) {
     <td class="n">${capOf(s) != null ? `<b>${f(capOf(s))}</b><small>${basis}${s.capConf === 'low' ? ' · <span class="lo">근거 약함</span>' : ''}</small>` : ''}</td>
     <td class="n">${s.headroom ? `<span class="g">${fmt(s.headroom)}</span>` : s.headroom === 0 ? '–' : ''}${sub ? `<small>${sub}</small>` : ''}</td>
     <td class="n num">${fmt(s.area)}</td>
-    <td class="dt">${day(s.permit)}</td><td class="dt">${day(s.start)}</td><td class="dt">${day(s.done)}</td>
+    <td class="dt">${day(s.permit)}</td><td class="dt">${day(s.start)}</td><td class="dt${s.done || du ? '' : ' no'}">${du ? `<span class="ex">${esc(du[0])}</span><small${du[2] ? ' class="lo"' : ''}>${du[1]}</small>` : day(s.done)}</td>
     <td><span class="st ${ST[s.stage]}">${esc(s.stage)}</span></td>
     <td>${riskBtn(riskOf(s), s.id)}</td></tr>` + (s.id === openId ? detail(s) : '');
 }
 function links(xs) { return xs.length ? `<ul>${xs.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> <span class="small mut">${esc(brief(x.o))} ${esc((x.d || '').slice(0, 10))}</span></li>`).join('')}</ul>` : '<p class="small mut">없음</p>'; }
+function dueLine(s) {
+  const d = dueText(s); if (!d) return '';
+  const e = d[3], src = e.lab ? (e.u ? `<a href="${esc(e.u)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)) : `착공일 + ${s.kind === '신축' ? $('pipeDur').value : fmt(pipeStats().ot, 1)}개월 추정`;
+  return `<br>준공 예상 <b>${esc(d[0])}</b> (${src})${d[2] ? ' <span class="lo">예상일 지남</span>' : ''}`;
+}
 function detail(s) {
   const memo = store.get('memo.' + s.id, '');
   const subs = s.headroomSubs ? Object.entries(s.headroomSubs).map(([k, v]) => `${esc(k)} ${v ? fmt(v) + 'MW' : '여유 없음'}`).join(', ') : '정보 없음';
   return `<tr class="det"><td colspan="11"><div class="det-g">
     <div><h4>용량 근거</h4>${s.capText ? `<p>${esc(s.capText)}</p>` : c0(s)}${s.capNote ? `<p class="small">${esc(s.capNote)}</p>` : ''}${s.capChecked ? `<p class="small mut">마지막 확인 ${esc(s.capChecked)}</p>` : ''}${links(s.capSrc)}</div>
-    <div><h4>사업장</h4><p class="small">${esc(s.addr)}<br>허가 ${esc(s.permit || '–')} · 착공 ${esc(s.start || '–')} · 준공 ${esc(s.done || '–')}<br>용도지역 ${esc(s.zone || '–')} · 대지 ${fmt(s.plot)}㎡ · 용적률 ${fmt(s.far, 1)}%<br>데이터센터 층 연면적 ${fmt(s.dcArea)}㎡ (${s.area ? Math.round(s.dcArea / s.area * 100) : '–'}%)<br>관할 345kV 변전소: ${subs}</p>
+    <div><h4>사업장</h4><p class="small">${esc(s.addr)}<br>허가 ${esc(s.permit || '–')} · 착공 ${esc(s.start || '–')} · 준공 ${esc(s.done || '–')}${dueLine(s)}<br>용도지역 ${esc(s.zone || '–')} · 대지 ${fmt(s.plot)}㎡ · 용적률 ${fmt(s.far, 1)}%<br>데이터센터 층 연면적 ${fmt(s.dcArea)}㎡ (${s.area ? Math.round(s.dcArea / s.area * 100) : '–'}%)<br>관할 345kV 변전소: ${subs}</p>
       <p class="small"><a href="https://map.kakao.com/?q=${encodeURIComponent(s.addr)}" target="_blank" rel="noopener">카카오맵에서 위치 보기</a> · <a href="#site" data-site="${esc(s.id)}">입지 분석 열기</a></p></div>
     <div><h4>반경 500m</h4>${aroundHtml(aroundOf(s))}</div>
     <div><h4>관련 기사</h4>${links(s.news)}</div>
@@ -393,7 +423,7 @@ $('tb').addEventListener('click', e => {
 });
 $('tb').addEventListener('input', e => { const id = e.target.dataset.memo; if (id) store.set('memo.' + id, e.target.value); });
 
-const COLS = [['건물명', s => s.name], ['구분', s => s.kind], ['시도', s => s.sido], ['시군구', s => s.sgg], ['주소', s => s.addr], ['민원 가능성', s => riskOf(s).lv], ['용량MW', s => s.capMw], ['IT MW', s => s.capIt], ['용량기준', s => s.capBasis], ['용량설명', s => s.capText], ['변전소여유MW', s => s.headroom], ['연면적㎡', s => s.area], ['허가', s => s.permit], ['착공', s => s.start], ['준공', s => s.done], ['단계', s => s.stage], ['관심', s => stars.has(s.id) ? '★' : ''], ['내 메모', s => store.get('memo.' + s.id, '')], ['기사', s => (s.news[0] || {}).u]];
+const COLS = [['건물명', s => s.name], ['구분', s => s.kind], ['시도', s => s.sido], ['시군구', s => s.sgg], ['주소', s => s.addr], ['민원 가능성', s => riskOf(s).lv], ['용량MW', s => s.capMw], ['IT MW', s => s.capIt], ['용량기준', s => s.capBasis], ['용량설명', s => s.capText], ['변전소여유MW', s => s.headroom], ['연면적㎡', s => s.area], ['허가', s => s.permit], ['착공', s => s.start], ['준공', s => s.done], ['준공 예상', s => dueText(s)?.[0]], ['예상 근거', s => { const d = dueText(s); return d && (d[3].lab ? d[3].src : '추정'); }], ['단계', s => s.stage], ['관심', s => stars.has(s.id) ? '★' : ''], ['내 메모', s => store.get('memo.' + s.id, '')], ['기사', s => (s.news[0] || {}).u]];
 $('csv').onclick = async () => {
   const q = v => { v = v == null ? '' : String(v); return v.replace(/[\t\r\n]+/g, ' '); };
   const rows = sorted(filtered());
@@ -448,10 +478,10 @@ function renderPipe() {
 }
 document.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { pm = b.dataset.pm; document.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderPipe(); });
 $('pipePre').onclick = () => { pre = !pre; $('pipePre').setAttribute('aria-pressed', pre); renderPipe(); };
-$('pipeDur').oninput = () => { if (S.length) { renderPipe(); renderTrend(); } };
+$('pipeDur').oninput = () => { if (S.length) { renderPipe(); renderTrend(); renderList(); } };
 
 /* ---------- 장기 미착공 ---------- */
-let sm = 12, stN = 8;
+let sm = 12, stN = PH ? 3 : 8;
 const since = s => mon(s.permit, today);
 const LV = m => m >= 36 ? ['c', '3년 경과 · 허가 유효 확인'] : m >= 24 ? ['b', '2년 경과 · 연기 여부 확인'] : ['a', '2년 미만'];
 function renderStall() {
@@ -471,12 +501,12 @@ function renderStall() {
     return `<tr><td><a href="#list" data-go="${esc(s.id)}"><b>${esc(s.name)}</b></a>${dup ? ` <span class="small mut">외 ${dup}건</span>` : ''}${s.kind !== '신축' ? `<span class="tag">${esc(s.kind)}</span>` : ''}</td><td>${esc(s.sido)} ${esc(s.sgg)}</td><td class="dt">${dateCell(s.permit)}</td><td class="n"><b>${Math.floor(m)}</b></td><td><span class="lv ${c}">${esc(t)}</span></td><td class="n">${esc(capLabel(s))}</td><td class="n">${s.headroom == null ? '' : s.headroom ? fmt(s.headroom) : '–'}</td><td class="small">${n ? `<a href="${esc(n.u)}" target="_blank" rel="noopener">${esc((n.d || '').slice(0, 7))} ${esc(n.t.length > 34 ? n.t.slice(0, 34) + '…' : n.t)}</a>` : ''}</td></tr>`;
   }).join('') || `<tr><td colspan="8" class="mut">해당하는 곳이 없습니다.</td></tr>`;
 }
-document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { sm = +b.dataset.sm; stN = 8; document.querySelectorAll('[data-sm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderStall(); });
+document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { sm = +b.dataset.sm; stN = PH ? 3 : 8; document.querySelectorAll('[data-sm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderStall(); });
 $('stallMore').onclick = () => { stN = 999; renderStall(); };
 $('stallB').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); openRow(a.dataset.go, true); });
 
 /* ---------- 계통 대기 ---------- */
-let subMode = 'ok', subN = 8;
+let subMode = 'ok', subN = PH ? 3 : 8;
 // 출처는 기관 · 매체 이름만: 날짜와 괄호 설명을 뗀다
 function brief(o) { return String(o || '').split(/ \d{4}-|\(| - /)[0].trim(); }
 function srcLink(x) { return `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(brief(x.o))}</a>`; }
@@ -713,11 +743,11 @@ function draw1(o, rt, miss) {
 $('sZone').innerHTML = '<option value="">용도지역 선택</option>' + ZONES.map(z => `<option>${z}</option>`).join('');
 
 /* ---------- 제도 · 기사 ---------- */
-let tag = '전체', newsN = 6, tlN = innerWidth < 601 ? 5 : 11;
+let tag = '전체', newsN = PH ? 3 : 6, tlN = PH ? 4 : 11;
 function renderPolicy() {
   const tags = ['전체', ...new Set(M.timeline.map(t => t.tag))];
   $('tags').innerHTML = tags.map(t => `<button data-tag="${esc(t)}" aria-pressed="${t === tag}">${esc(t)}</button>`).join('');
-  $('tags').onclick = e => { const b = e.target.closest('button'); if (!b) return; tag = b.dataset.tag; tlN = 11; renderPolicy(); };
+  $('tags').onclick = e => { const b = e.target.closest('button'); if (!b) return; tag = b.dataset.tag; tlN = PH ? 4 : 11; renderPolicy(); };
   const cls = {'완료': 'done', '진행 중': 'go'};
   const items = M.timeline.filter(t => tag === '전체' || t.tag === tag).slice().sort((a, b) => b.date.localeCompare(a.date));
   $('tlMore').hidden = items.length <= tlN; $('tlMore').textContent = `${items.length - tlN}건 더 보기`; $('tlMore').onclick = () => { tlN = 999; renderPolicy(); };
@@ -733,7 +763,7 @@ function renderNews() {
 $('newsMore').onclick = () => { newsN += 20; renderNews(); };
 function renderReports(d) {
   const from = new Date(Date.parse(today) - 30 * 864e5).toISOString().slice(0, 10), isNew = r => (r.seen || r.d || '') >= from;
-  let n = 5;
+  let n = PH ? 3 : 5;
   const draw = () => {
     $('rpt').innerHTML = d.items.slice(0, n).map(r => `<li><a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a>${isNew(r) ? '<span class="tag new">새 리포트</span>' : ''}<div class="small mut">${esc(r.p)} · ${r.d ? esc(r.d) : '발행일 미확인'}${r.f ? ` · <a class="pdf" href="${esc(r.f)}" target="_blank" rel="noopener" aria-label="${esc(r.t)} PDF">PDF 받기</a>` : ''}</div></li>`).join('');
     $('rptMore').hidden = n >= d.items.length; $('rptMore').textContent = `${d.items.length - n}건 더 보기`;
@@ -742,6 +772,14 @@ function renderReports(d) {
   const c = (d.checked || {})['쿠시먼앤드웨이크필드'];
   $('rptNote').textContent = `쿠시먼 서울 보고서는 매주 월요일 확인${c ? ` (최근 ${c})` : ''}. 세빌스 · CBRE · 증권사는 직접 추가`;
   $('reports').hidden = !d.items.length; draw();
+}
+
+/* ---------- 휴대폰: 보조 카드는 제목만 보이고 누르면 펼친다 ---------- */
+{
+  const mq = matchMedia('(max-width:600px)'), folds = [...document.querySelectorAll('[data-fold]')].map(c => [c, c.querySelector('h3')]);
+  const set = () => folds.forEach(([c, h]) => { if (mq.matches) { h.setAttribute('role', 'button'); h.tabIndex = 0; h.setAttribute('aria-expanded', c.classList.contains('on')); } else ['role', 'tabindex', 'aria-expanded'].forEach(a => h.removeAttribute(a)); });
+  folds.forEach(([c, h]) => { const go = () => { if (!mq.matches) return; c.classList.toggle('on'); set(); }; h.addEventListener('click', go); h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
+  mq.addEventListener('change', set); set();
 }
 
 const seen = new Map(), nav = [...document.querySelectorAll('.top nav a, .tabs a')];

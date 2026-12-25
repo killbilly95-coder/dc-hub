@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SITES = ROOT / "data" / "sites.json"
 META = ROOT / "data" / "meta.json"
+CHANGES = ROOT / "data" / "changes.json"   # 갱신 때마다 새로 확인된 허가 · 착공 · 준공. 화면의 "최근 변동"이 읽는다
 BASE = os.environ.get("ARCH_API_BASE", "https://apis.data.go.kr/1613000/ArchPmsHubService")
 BASIS, FLOOR = "getApBasisOulnInfo", "getApFlrOulnInfo"
 NEED = {BASIS: ["mgmPmsrgstPk", "mainPurpsCdNm", "archPmsDay", "realStcnsDay", "useAprDay", "archGbCdNm", "totArea", "platPlc", "bldNm", "bun", "ji"],
@@ -215,6 +216,20 @@ def probe(sites):
     return ok
 
 
+def log_changes(before, sites, day):
+    """갱신 전에 없던 날짜만 적는다. 이미 있던 날짜가 고쳐진 것은 변동으로 보지 않는다."""
+    items = [[s["id"], k, s[k]] for s in sites for k in ("permit", "start", "done") if s.get(k) and not before.get(s["id"], {}).get(k)]
+    if not items:
+        return 0
+    runs = json.loads(CHANGES.read_text(encoding="utf-8"))["runs"] if CHANGES.exists() else []
+    if runs and runs[0]["at"] == day:
+        runs[0]["items"] += items
+    else:
+        runs.insert(0, {"at": day, "items": items})
+    CHANGES.write_text(json.dumps({"runs": runs[:20]}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    return len(items)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--probe", action="store_true")
@@ -227,6 +242,7 @@ def main():
         ap.error("--probe, --refresh, --scan 중 하나는 필요합니다")
     sites = json.loads(SITES.read_text(encoding="utf-8"))
     n0 = len(sites)
+    before = {s["id"]: {k: s.get(k) for k in ("permit", "start", "done")} for s in sites}
     try:
         if a.probe:
             sys.exit(0 if probe(sites) else 1)
@@ -239,8 +255,10 @@ def main():
         sys.exit(f"중단(파일 안 바꿈): {e}")
     sites.sort(key=lambda s: s.get("permit") or "", reverse=True)
     SITES.write_text("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in sites) + "\n]\n", encoding="utf-8")
+    kst = time.gmtime(time.time() + 9 * 3600)
+    print("새로 확인된 변동", log_changes(before, sites, time.strftime("%Y-%m-%d", kst)), "건")
     meta = json.loads(META.read_text(encoding="utf-8"))
-    meta["permits"]["updated"] = time.strftime("%Y%m%d", time.gmtime(time.time() + 9 * 3600))
+    meta["permits"]["updated"] = time.strftime("%Y%m%d", kst)
     META.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"sites.json {n0} → {len(sites)}건, API 호출 {calls}회")
 
