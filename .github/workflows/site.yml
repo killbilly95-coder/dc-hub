@@ -1,6 +1,7 @@
 # main에 올리면 GitHub Pages로 배포한다. Actions 화면에서 직접 실행하면 인허가 데이터도 갱신한다.
 # 필요한 것: Settings → Pages → Source를 "GitHub Actions"로, Secrets에 DATA_GO_KR_KEY. 주변 인구 · 요양시설은 SGIS_KEY, SGIS_SECRET도 있어야 받는다(없으면 건너뜀).
 # 매주 월요일에는 리포트 목록을 먼저 확인하고(인허가와 따로 저장), 인허가는 접속 확인(probe)을 통과했을 때만 날짜와 새 사업장을 받는다. 인허가가 실패하면 인허가 데이터는 그대로 둔다.
+# 갱신이 끝나면 새 허가 · 착공 · 준공을 이슈로 올려 저장소 주인에게 메일이 가게 한다(변동도 실패도 없으면 보내지 않음).
 name: 사이트 배포와 데이터 갱신
 on:
   push:
@@ -10,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "probe=접속 확인만, refresh=기존 사업장 날짜, scan=날짜와 새 사업장, reports=리포트 목록만, market=전기 사용량 · 실거래가 · SMP · 용도지역, market-probe=그 접속 확인만, around=주변 인구 · 시설(SGIS), around-probe=그 접속 확인만"
+        description: "probe=접속 확인만, refresh=기존 사업장 날짜, scan=날짜와 새 사업장, reports=리포트 목록만, market=전기 사용량 · 실거래가 · SMP · 용도지역, market-probe=그 접속 확인만, around=주변 인구 · 시설(SGIS), around-probe=그 접속 확인만, notify-test=시험 알림 보내기"
         type: choice
-        options: [probe, refresh, scan, reports, market, market-probe, around, around-probe]
+        options: [probe, refresh, scan, reports, market, market-probe, around, around-probe, notify-test]
         default: probe
 concurrency:
   group: site-${{ github.ref }}
@@ -112,7 +113,7 @@ jobs:
           git pull -q --rebase && git push
   deploy:
     needs: [reports, extra, collect]
-    if: always() && !cancelled() && (needs.collect.result == 'success' || needs.collect.result == 'skipped' || needs.reports.outputs.saved == '1' || needs.extra.outputs.saved == '1')
+    if: always() && !cancelled() && inputs.mode != 'notify-test' && (needs.collect.result == 'success' || needs.collect.result == 'skipped' || needs.reports.outputs.saved == '1' || needs.extra.outputs.saved == '1')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -129,3 +130,26 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
       - id: pages
         uses: actions/deploy-pages@v4
+  notify:
+    needs: [extra, collect, deploy]
+    if: always() && (github.event_name == 'schedule' || contains(fromJSON('["refresh","scan","notify-test"]'), inputs.mode))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: 새 변동 알리기
+        run: |
+          if [ "${{ inputs.mode }}" = "notify-test" ]; then
+            python3 collectors/notify.py --test
+          else
+            git show "$GITHUB_SHA:data/changes.json" > "$RUNNER_TEMP/before.json"
+            python3 collectors/notify.py --before "$RUNNER_TEMP/before.json" --collect "${{ needs.collect.result }}" --extra "${{ needs.extra.result }}" --deploy "${{ needs.deploy.result }}"
+          fi

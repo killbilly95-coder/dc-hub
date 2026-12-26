@@ -28,6 +28,7 @@
 | `tools/export_public.py` | 공개 저장소용 폴더 만들기(공개 저장소에는 없음) |
 | `tools/build_map.py` | 경계 GeoJSON → `data/map.json` |
 | `collectors/permits.py` | 건축HUB 인허가 API로 새 건 추가 · 날짜 갱신(**미검증**) |
+| `collectors/notify.py` | 새로 확인된 허가 · 착공 · 준공을 GitHub 이슈로 올려 저장소 주인에게 메일이 가게 함 |
 | `collectors/reports.py` | 쿠시먼 · 세빌스 페이지에서 새 데이터센터 리포트를 찾아 `data/reports.json`에 추가. 세빌스는 GitHub 서버의 접속을 거절해(403) 매주 자동 확인이 안 되고, 다른 컴퓨터에서 실행하면 된다. CBRE는 자동 접속을 받지 않아 손으로 추가 |
 | `collectors/news.py` | **자동 실행 안 함.** Google 뉴스 RSS는 이용 조건상 개인 피드 리더 용도만 허용해 공개 사이트에 쓰지 않는다. 다른 출처로 바꿀 것 |
 
@@ -50,6 +51,7 @@ python3 collectors/permits.py --refresh --scan    # 이미 사업장이 있는 �
 
 - GitHub에서는 Actions → "사이트 배포와 데이터 갱신" → Run workflow로 같은 일을 한다. 키는 저장소 Secrets의 `DATA_GO_KR_KEY`에만 둔다.
 - 매주 월요일 05:23(한국 시각)에 자동으로 돌아 인허가를 받는다. `--probe`가 정상일 때만 `--refresh --scan`을 하고, 실패하면 데이터를 바꾸지 않는다.
+- 갱신이 끝나면 새 변동을 이슈로 올린다. 변동이 없으면 올리지 않고, 인허가 받기나 배포가 실패하면 변동이 없어도 올린다. `notify-test`로 시험 알림을 보낼 수 있다.
 - 같은 시각에 리포트 목록도 확인한다. 인허가와 따로 저장하므로 한쪽이 실패해도 다른 쪽은 반영된다.
 - `permits.py`의 요청주소와 항목 이름은 공개 라이브러리 PublicDataReader와 대조했고, 로직은 가짜 응답으로 시험했다.
   2026-12-24에 GitHub Actions에서 `--probe`로 실제 응답을 확인했다(항목 이름 · 날짜 일치).
