@@ -1,13 +1,15 @@
 """공사 중인 사업장의 건축물대장과 인허가 대장을 나란히 찍는다(파일은 바꾸지 않음)."""
 import json, sys
 import permits as p
-IDS = ["1000000000000000436322", "1000000000000000406481", "1000000000000000229306", "1000000000000000205388", "1124100293594", "1116100400254", "1182100098362"]
+IDS = ["1124100293594", "1116100400254", "1182100098362"]
+_OLD = ["1000000000000000436322", "1000000000000000406481", "1000000000000000229306", "1000000000000000205388", "1124100293594", "1116100400254", "1182100098362"]
 KEYS = ["platPlc", "newPlatPlc", "bldNm", "dongNm", "regstrKindCdNm", "mainPurpsCdNm", "etcPurps", "platArea", "totArea", "archGbCdNm"]
-i = IDS[int(sys.argv[1])]
+n = int(sys.argv[1])
+i = IDS[n // 3]
 s = next(x for x in json.load(open("data/sites.json")) if x["id"] == i)
 a = p.split(s["code"])
 print("##", s["name"], a)
-for svc, op in (("BldRgstHubService", "getBrTitleInfo"), ("BldRgstHubService", "getBrRecapTitleInfo"), ("ArchPmsHubService", "getApBasisOulnInfo")):
+for svc, op in [(("BldRgstHubService", "getBrTitleInfo"), ("BldRgstHubService", "getBrRecapTitleInfo"), ("ArchPmsHubService", "getApBasisOulnInfo"))[n % 3]]:
     p.BASE = "https://apis.data.go.kr/1613000/" + svc
     try:
         rows = p.paged(op, **a)
