@@ -384,7 +384,7 @@ function row(s) {
 function links(xs) { return xs.length ? `<ul>${xs.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a> <span class="small mut">${esc(brief(x.o))} ${esc((x.d || '').slice(0, 10))}</span></li>`).join('')}</ul>` : '<p class="small mut">없음</p>'; }
 function dueLine(s) {
   const d = dueText(s); if (!d) return '';
-  const m = DU?.memo?.[s.addr], mm = m && (!m.id || m.id === s.id) ? `<br>공사 현황 ${esc(m.t)} (<a href="${esc(m.u)}" target="_blank" rel="noopener">${esc(m.s)}</a>)` : '';   // 번지가 없는 주소는 관리번호까지 맞아야 붙인다
+  const m = DU?.memo?.[s.addr], mm = m && (!m.id || m.id === s.id) ? `<br>공사 현황 ${esc(m.t)} (${m.u ? `<a href="${esc(m.u)}" target="_blank" rel="noopener">${esc(m.s)}</a>` : esc(m.s)})` : '';   // 번지가 없는 주소는 관리번호까지 맞아야 붙인다
   const e = d[3], src = e.lab ? (e.u ? `<a href="${esc(e.u)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : esc(e.src)) : `착공일 + ${s.kind === '신축' ? $('pipeDur').value : fmt(pipeStats().ot, 1)}개월 추정`;
   return `<br>준공 예상 <b>${esc(d[0])}</b> (${src})${d[2] ? ' <span class="lo">예상일 지남</span>' : ''}${mm}`;
 }
