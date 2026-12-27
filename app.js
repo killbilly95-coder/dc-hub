@@ -640,53 +640,83 @@ function getApi() {
 function keyState() { const on = !!store.get('sgis', null)?.id; $('sKeyS').textContent = on ? 'SGIS 키 저장됨: 모든 지번을 분석할 수 있습니다' : 'SGIS 키를 넣으면 목록에 없는 지번도 분석합니다'; $('sKeyDel').hidden = !on; }
 $('sKeyF').onsubmit = e => { e.preventDefault(); const id = $('sKeyId').value.trim(), key = $('sKeySec').value.trim(); if (!id || !key) return toast('서비스 ID와 보안 Key를 모두 넣어 주세요'); store.set('sgis', {id, key}); $('sKeyId').value = $('sKeySec').value = ''; keyState(); toast('이 브라우저에 저장했습니다'); };
 $('sKeyDel').onclick = () => { try { localStorage.removeItem('dchub.sgis'); } catch {} api = null; apiKey = ''; keyState(); toast('키를 지웠습니다'); };
-const norm = t => t.trim().replace(/\s+/g, ' ').replace(/번지$/, '').replace(/산\s+(?=\d)/, '산').trim();
+/* 띄어쓰기와 '번지' 같은 군더더기를 맞춘다: 성곡동701-1, 성곡동 701 - 1, 성곡동 701번지 1호 → 성곡동 701-1 */
+const norm = t => t.normalize('NFC').trim().replace(/[\s,]+/g, ' ').replace(/\s*(일원|일대|외\s*\d*\s*필지)$/, '').replace(/(\d)\s*번지\s*(\d+)\s*호?$/, '$1-$2').replace(/\s*번지$/, '')
+  .replace(/(\d)\s*[-–]\s*(\d)/g, '$1-$2').replace(/([동리읍면]|\d가)(?=산?\s*\d+(-\d+)?$)/, '$1 ').replace(/(^|\s)산\s+(?=\d)/, '$1산').replace(/\s+/g, ' ').trim();
+const sidoOf = w => SIDO[w] || (Object.values(SIDO).includes(w) ? w : '') || {서울시: '서울', 인천시: '인천', 부산시: '부산', 대구시: '대구', 대전시: '대전', 울산시: '울산', 세종시: '세종', 제주도: '제주', 전남: '전남광주', 광주: '전남광주'}[w] || '';
+const isLot = x => /^산?\d+(-\d+)?$/.test(x), isDong = x => /([동리읍면]|\d가|로\d*가)$/.test(x) && !sidoOf(x);
 function findSites(q) { // 목록에 있는 지번이면 그대로 쓴다. 앞의 시 · 군 · 구는 줄여 써도 된다
-  const w = norm(q).split(' '); if (w.length < 2) return [];
-  return [...new Map(S.filter(s => { const a = s.addr.split(' '); return a[a.length - 1] === w[w.length - 1] && a.includes(w[w.length - 2]) && w.every(x => a.some(y => y === x || y.startsWith(x))); }).map(s => [s.addr, s])).values()];
+  const w = norm(q).split(' '), lot = w[w.length - 1]; if (w.length < 2 || !isLot(lot)) return [];
+  return uniq(S.filter(s => Around.names(s.addr).some(x => { const a = x.split(' '); return a[a.length - 1] === lot && a.includes(w[w.length - 2]) && w.every(y => fits(y, a, s)); })));
+}
+const uniq = rows => [...new Map(rows.map(s => [s.addr, s])).values()], fits = (x, a, s) => a.some(y => y.startsWith(x)) || sidoOf(x) === s.sido;
+function findNames(q) { // 번지가 없으면 사업장 이름과 지역으로 찾는다
+  const w = norm(q).toLowerCase().split(' '), flat = s => s.name.toLowerCase().replace(/ /g, ''); if (isLot(w[w.length - 1]) || w.join('').length < 2) return [];
+  const same = uniq(S.filter(s => flat(s) === w.join(''))); if (same.length) return same;
+  return uniq(S.filter(s => flat(s).includes(w.join('')) || Around.names(s.addr).some(x => { const a = x.split(' '); return w.every(y => fits(y, a, s) || flat(s).includes(y)); })));
+}
+async function regionOf(q) { // 글자에서 시 · 도와 시 · 군 · 구를 읽는다. 전국 시 · 군 · 구 이름은 요양시설 주소에서 얻는다
+  const w = q.split(' '), sd = sidoOf(w[0]), dong = w.find((x, i) => i >= (sd ? 1 : 0) && isDong(x)) || '';
+  const ws = w.slice(sd ? 1 : 0).filter(x => !isDong(x) && !/\d/.test(x) && !/(로|길)$/.test(x));
+  const care = await bigFiles().then(b => b.care, () => []), regs = new Map();
+  care.forEach(r => { const a = r[3].trim().split(' '), s = SIDO[a[0]]; if (s && a.length > 1) regs.set(s + a.slice(1).join(' '), [s, a.slice(1).join(' ')]); });
+  const all = [...regs.values()].filter(([s, g]) => (!sd || s === sd) && ws.every(x => g.split(' ').some(y => y.startsWith(x))));
+  const own = [...new Map(S.filter(s => dong && s.dong.split(' ').includes(dong) && Around.names(s.addr).some(x => { const a = x.split(' '); return w.filter(y => !/\d/.test(y) || isDong(y)).every(y => fits(y, a, s)); })).map(s => [s.sido + s.sgg, [s.sido, s.sgg]])).values()];
+  if (own.length === 1) return {sido: own[0][0], sgg: own[0][1], dong, guess: !ws.length && !!own[0][1]};
+  if (ws.length && all.length === 1) return {sido: all[0][0], sgg: all[0][1], dong};
+  if (sd === '세종') return {sido: sd, sgg: '', dong};
+  const typed = ws.filter(x => /[시군구]$/.test(x)).join(' '), sds = [...new Set(all.map(x => x[0]))];
+  if (typed && (sd || sds.length === 1)) return {sido: sd || sds[0], sgg: typed, dong};
+  return null;
 }
 function siteReady() {
   keyState();
   $('sEx').innerHTML = '예: ' + ['성곡동 644-2', '덕이동 309-56', '신사동 587-10'].filter(x => findSites(x).length).map(x => `<button type="button" class="lk" data-ex="${x}">${x}</button>`).join(' ');
+  $('sL').innerHTML = uniq(S).map(s => `<option value="${esc(s.addr)}">${esc(s.name)}</option>`).join('');
 }
 $('sEx').onclick = e => { const b = e.target.closest('[data-ex]'); if (b) { $('sQ').value = b.dataset.ex; clearOpt(); analyze(); } };
 const clearOpt = () => { $('sZone').value = ''; $('sMw').value = ''; $('sGfa').value = ''; $('sVia').value = ''; $('sSub').innerHTML = '<option value="">가장 가까운 곳</option>'; };
 $('sF').onsubmit = e => { e.preventDefault(); analyze(); };
-$('sQ').oninput = clearOpt;
+$('sQ').oninput = () => { clearOpt(); if (!$('sQ').value) { runId++; $('sOut').hidden = true; } };
 $('sSub').onchange = () => analyze();
 $('tb').addEventListener('click', e => { const a = e.target.closest('[data-site]'); if (!a) return; e.preventDefault(); e.stopPropagation(); $('sQ').value = byId(a.dataset.site).addr; clearOpt(); $('site').scrollIntoView(); analyze(); });
 
 const sameBlock = (a, b) => a === b || CAP.has(a) && CAP.has(b);
 function subsFor(o) { // 관할 정보가 있으면 관할, 없으면 가까운 345kV 변전소
   const g = o.sgg.replace(/ /g, ''), all = M.power.subs.map(x => ({...x, km: o.lon ? Around.meters([o.lon, o.lat], [x.lon, x.lat]) / 1000 : null}));
-  let own = g ? all.filter(x => x.serves.some(v => v.replace(/ /g, '') === g) && (x.km != null ? x.km < 90 : true)) : [];
+  let own = g ? all.filter(x => x.serves.some(v => v.replace(/ /g, '') === g) && (x.km != null ? x.km < 90 : sameBlock(x.sido, o.sido))) : [];   // 서구 · 남구처럼 여러 곳에 있는 이름은 같은 시 · 도만
   if (own.some(x => sameBlock(x.sido, o.sido))) own = own.filter(x => sameBlock(x.sido, o.sido) || x.km != null);
   if (own.length) return {own: true, list: own};
   return {own: false, list: o.lon ? all.sort((a, b) => a.km - b.km).slice(0, 3) : []};
 }
 async function analyze() {
-  const q = norm($('sQ').value), out = $('sOut'), id = ++runId; if (!q) return $('sQ').focus();
+  const q = norm($('sQ').value), out = $('sOut'), id = ++runId; if (!q) { toast('지번이나 사업장 이름을 넣어 주세요'); return $('sQ').focus(); }
   out.hidden = false; const say = h => { if (id === runId) out.innerHTML = `<div class="card">${h}</div>`; };
-  const hits = findSites(q);
-  if (hits.length > 1) { say(`<p><b>같은 지번이 ${hits.length}곳 있습니다.</b> 하나를 골라 주세요.</p>${hits.map(s => `<p><button type="button" class="lk" data-ex="${esc(s.addr)}">${esc(s.addr)}</button></p>`).join('')}`); out.onclick = e => { const b = e.target.closest('[data-ex]'); if (b) { $('sQ').value = b.dataset.ex; analyze(); } }; return; }
+  let hits = findSites(q);
+  const pick = (head, rows) => { say(`<p><b>${head}</b> 하나를 골라 주세요.</p>${rows.slice(0, 8).map(s => `<p><button type="button" class="lk" data-ex="${esc(s.addr)}">${esc(s.name)}</button> <span class="small mut">${esc(s.addr)}</span></p>`).join('')}${rows.length > 8 ? `<p class="small mut">외 ${rows.length - 8}곳. 이름이나 지역을 더 적으면 줄어듭니다.</p>` : ''}`); out.onclick = e => { const b = e.target.closest('[data-ex]'); if (b) { $('sQ').value = b.dataset.ex; clearOpt(); analyze(); } }; };
+  if (hits.length > 1) return pick(`같은 지번이 ${hits.length}곳 있습니다.`, hits);
+  if (!hits.length) { const n = findNames(q); if (n.length > 1 || (n.length && isDong(q.split(' ').pop()))) return pick(`목록에 ${n.length}곳 있습니다.`, n); hits = n; }
   out.onclick = null; say('<p class="mut">분석하는 중…</p>');
   const s = hits[0] || null, a = s && aroundOf(s), key = getApi(), miss = [];
+  const help = '<p class="small mut">시 · 도부터 번지까지 넣거나 사업장 이름을 넣어 주세요. 예: 경기도 안산시 단원구 성곡동 701-1</p>';
   const o = {addr: s ? s.addr : q, s, lon: null, lat: null, exact: false, sido: '', sgg: '', dong: '', pop: a?.pop ?? null, year: a?.year, sch: a?.sch || null, care: a?.care || null};
   try {
     if (s) { Object.assign(o, {sido: s.sido, sgg: s.sgg, dong: s.dong, lon: s.lon, lat: s.lat, exact: ['lot', 'near'].includes(s.geo)}); if (a) Object.assign(o, {lon: a.lon, lat: a.lat, exact: true}); }
+    if (!s && !/\d/.test(q)) return say(`<p><b>목록에 없는 이름입니다.</b></p>${help}`);
+    const rg = s ? null : await regionOf(q); if (id !== runId) return;
+    if (!s && rg && !rg.guess) o.addr = [Object.keys(SIDO).find(k => SIDO[k] === rg.sido && k !== '강원도' && k !== '전라북도') || rg.sido, rg.sgg, ...q.split(' ').slice(q.split(' ').findIndex(x => x === rg.dong || /(로|길)$/.test(x)))].filter(Boolean).join(' ');
     if (!o.exact && key) {
-      const g = await Around.geocode(key, o.addr);
-      if (g) { Object.assign(o, {lon: g.lon, lat: g.lat, exact: g.exact}); if (!s) Object.assign(o, {sido: SIDO[g.sido] || g.sido || '', sgg: g.sgg || '', dong: g.dong || ''}); }
-      else if (!s) return say('<p><b>주소를 찾지 못했습니다.</b></p><p class="small mut">시 · 군 · 구부터 번지까지 넣어 주세요. 예: 경기도 안산시 단원구 성곡동 701-1</p>');
+      let g = null; const fail = e => miss.push(e.auth ? 'SGIS 키가 맞지 않습니다. 키를 다시 확인해 주세요.' : 'SGIS에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+      try { g = await Around.geocode(key, o.addr); } catch (e) { fail(e); }
+      if (g) { Object.assign(o, {lon: g.lon, lat: g.lat, exact: g.exact}); if (!s) { Object.assign(o, {sido: SIDO[g.sido] || g.sido || '', sgg: g.sgg || '', dong: g.dong || ''}); if (g.exact && isLot(q.split(' ').pop())) o.addr = [g.sido, g.sgg, g.dong, q.split(' ').pop()].filter(Boolean).join(' '); } }
+      else if (!s && !miss.length) return say(`<p><b>주소를 찾지 못했습니다.</b></p>${help}`);
     }
-    if (!s && !o.sido) { // 키가 없으면 글자에서 시도와 시군구만 읽는다
-      const w = q.split(' '), sd = SIDO[w[0]] || (Object.values(SIDO).includes(w[0]) ? w[0] : ''), sg = w.slice(1).filter(x => /[시군구]$/.test(x)).join(' ');
-      const like = S.find(x => w.some(y => y === x.dong.split(' ').pop() && y.length > 1) && (!sd || x.sido === sd));
-      Object.assign(o, {sido: sd || like?.sido || '', sgg: sg || like?.sgg || '', dong: w.find(x => /[동리가읍면]$/.test(x)) || ''});
-      if (!o.sido || !o.sgg) return say('<p><b>지역을 알 수 없습니다.</b></p><p class="small mut">시 · 도부터 번지까지 넣어 주세요. 예: 경기도 안산시 단원구 성곡동 701-1</p>');
-      if (like && like.sgg === o.sgg && !o.lon && like.dong.split(' ').pop() === o.dong) Object.assign(o, {lon: like.lon, lat: like.lat});
+    if (!s && !o.sido) { // 키가 없으면 글자에서 읽은 지역만 쓴다
+      if (!rg) return say(`<p><b>어느 지역인지 알 수 없습니다.</b> 목록에 없는 지번이라 시 · 도와 시 · 군 · 구가 필요합니다.</p>${help}`);
+      Object.assign(o, {sido: rg.sido, sgg: rg.sgg, dong: rg.dong, guess: rg.guess});
+      const like = rg.dong && S.find(x => x.sido === rg.sido && x.sgg === rg.sgg && x.dong.split(' ').pop() === rg.dong); if (like) Object.assign(o, {lon: like.lon, lat: like.lat});
     }
-  } catch (e) { if (e.auth) miss.push('SGIS 키가 맞지 않습니다. 키를 다시 확인해 주세요.'); else miss.push('SGIS에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }
+  } catch { miss.push('지역 정보를 읽지 못했습니다.'); }
   let sts = [], rt = null;
   if (o.exact) try {
     const B = await bigFiles();
@@ -702,7 +732,9 @@ async function analyze() {
     if (o.pop == null && key && !miss.length) { const y = +today.slice(0, 4), pp = await Around.people(key, o.lon, o.lat, [y, y - 1, y - 2, y - 3]); if (pp) { o.pop = pp.pop; o.year = pp.year; } }
   } catch (e) { miss.push(e.auth ? 'SGIS 키가 맞지 않습니다.' : '주변 자료 일부를 읽지 못했습니다.'); }
   if (id !== runId) return;
-  if (!o.exact) miss.push(key ? '번지 위치를 찾지 못해 500m 분석과 인입경로를 뺐습니다.' : '번지 위치는 SGIS 키를 넣어야 찾을 수 있어 500m 분석과 인입경로를 뺐습니다.');
+  o.noKey = !o.exact && !key && !miss.length;
+  if (!o.exact && !o.noKey) miss.push('번지 위치를 찾지 못해 500m 분석과 인입경로를 뺐습니다.');
+  else if (o.noKey) {}
   else if (o.pop == null) miss.push(key ? '거주 인원을 받지 못했습니다.' : '거주 인원은 SGIS 키를 넣으면 채워집니다.');
   draw1(o, rt, miss);
 }
@@ -728,6 +760,7 @@ function draw1(o, rt, miss) {
   const c = (t, h) => `<div class="sc"><h4>${t}</h4>${h}</div>`;
   $('sOut').innerHTML = `<div class="card"><div class="maph"><p class="find">${esc(o.addr)}</p><span>민원 가능성 ${riskBtn(r, 'site')}</span></div>
     ${s ? `<p class="small mut">인허가 목록에 있는 사업장: <a href="#list" data-go="${esc(s.id)}">${esc(s.name)}</a> · ${esc(s.stage)}</p>` : ''}
+    ${o.noKey ? `<p class="small" style="margin:8px 0"><b>${s ? '번지 위치가 확인되지 않아' : '목록에 없는 지번이라'} 지역 정보만 보여 줍니다.</b> SGIS 키를 넣으면 500m 분석과 인입경로가 나옵니다. <button type="button" class="lk" data-key>키 넣기</button></p>` : ''}${o.guess ? `<p class="small mut">지역을 적지 않아 ${esc(o.sido)} ${esc(o.sgg)}로 봤습니다. 다른 곳이면 시 · 군 · 구까지 넣어 주세요.</p>` : ''}
     <div class="two gb"><div><h4 class="g">유리한 점</h4>${li(good)}</div><div><h4 class="lo">확인할 점</h4>${li(bad)}</div></div>
     <div class="sg">
       ${c(riskT(r), `<div class="small">${riskHtml(r, true)}</div>`)}
@@ -739,7 +772,7 @@ function draw1(o, rt, miss) {
       ${c(o.exact ? '3km 안 데이터센터' : '같은 동 데이터센터', near.length ? `<p class="small"><b>${near.length}곳</b></p><ul class="small">${near.slice(0, 6).map(n => `<li><a href="#list" data-go="${esc(n.x.id)}">${esc(n.x.name)}</a> <span class="mut">${esc(n.x.stage)}${n.km != null && o.exact ? ` · ${n.rough ? '약 ' : ''}${fmt(n.km, 1)}km` : ''}${capOf(n.x) != null ? ` · ${n.x.capMw == null ? 'IT ' : ''}${fmt(capOf(n.x), capOf(n.x) % 1 ? 1 : 0)}MW` : ''}</span></li>`).join('')}</ul>${near.length > 6 ? `<p class="small mut">외 ${near.length - 6}곳</p>` : ''}` : '<p class="small">없음</p>')}
       ${c('공장 · 창고 실거래가', tr ? `<p class="small"><b>${tr.land ? `${fmt(tr.land)}만원/㎡` : '단가 계산 어려움(3건 미만)'}</b> <span class="mut">${esc(tr.name)} 최근 1년 ${tr.n}건, 대지면적당 중위값</span></p>` : '<p class="small mut">정보 없음</p>')}
     </div>${miss.length ? `<p class="small mut" style="margin-top:14px">${miss.map(esc).join('<br>')}</p>` : ''}</div>`;
-  $('sOut').onclick = e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); openRow(a.dataset.go, true); };
+  $('sOut').onclick = e => { if (e.target.closest('[data-key]')) { $('sKeyS').parentElement.open = true; return $('sKeyId').focus(); } const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); openRow(a.dataset.go, true); };
 }
 $('sZone').innerHTML = '<option value="">용도지역 선택</option>' + ZONES.map(z => `<option>${z}</option>`).join('');
 

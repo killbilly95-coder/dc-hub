@@ -339,7 +339,7 @@ footer h3{color:var(--ink);font-size:14px;margin-bottom:4px}
   <div class="sh"><h2>지번으로 입지 분석</h2><span>국가데이터처 SGIS · 교육부 · 국민건강보험공단 · 한국전력 · OpenStreetMap</span></div>
   <div class="card">
     <form id="sF">
-      <div class="ctl" style="margin-bottom:8px"><input type="search" id="sQ" placeholder="경기도 안산시 단원구 성곡동 701-1" aria-label="사업지 지번" autocomplete="off"><button class="go">분석</button></div>
+      <div class="ctl" style="margin-bottom:8px"><input type="search" id="sQ" placeholder="지번 또는 사업장 이름" aria-label="지번 또는 사업장 이름" list="sL" autocomplete="off"><datalist id="sL"></datalist><button class="go">분석</button></div>
       <p class="small mut" id="sEx"></p>
       <details class="note" id="sOpt"><summary>조건 넣기</summary><div class="ctl opt">
         <select id="sZone" aria-label="용도지역"></select>
