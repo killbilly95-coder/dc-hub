@@ -1,7 +1,7 @@
 {
  "checked": {
   "세빌스": "2026-12-24",
-  "쿠시먼앤드웨이크필드": "2026-12-24"
+  "쿠시먼앤드웨이크필드": "2026-12-28"
  },
  "items": [
   {
@@ -77,22 +77,6 @@
    "f": "https://pdf.savills.asia/asia-pacific-research/asia-pacific-research/acr---ko-datactr-1h-2025-k-reformatted.pdf"
   },
   {
-   "t": "2024 한국 데이터센터 시장",
-   "p": "세빌스",
-   "d": "2024-04-08",
-   "u": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf",
-   "f": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf"
-  },
-  {
-   "t": "데이터센터 산업분석",
-   "p": "한화투자증권",
-   "d": "2023-11-28",
-   "per": null,
-   "u": "https://ssl.pstatic.net/imgstock/upload/research/company/1701133491461.pdf",
-   "f": "https://ssl.pstatic.net/imgstock/upload/research/company/1701133491461.pdf",
-   "seen": "2026-12-24"
-  },
-  {
    "t": "서울 데이터센터 시장 보고서 2025년 상반기",
    "p": "쿠시먼앤드웨이크필드",
    "d": null,
@@ -117,12 +101,28 @@
    "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2024/q2/apac-and-gc/korea-data-center-1h-2024-dc_kor.pdf?rev=b7989e5a04e14fa5bb2110de6f986fb1"
   },
   {
+   "t": "2024 한국 데이터센터 시장",
+   "p": "세빌스",
+   "d": "2024-04-08",
+   "u": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf",
+   "f": "https://pdf.savills.asia/asia-pacific-research/korea-research/korea-spotlight/1h2024-korea-data-center-market-final-rev.pdf"
+  },
+  {
    "t": "서울 데이터센터 시장 보고서 2023년 하반기",
    "p": "쿠시먼앤드웨이크필드",
    "d": null,
    "per": "2023-12",
    "u": "https://www.cushmanwakefield.com/ko-kr/south-korea/insights/seoul-data-center-marketbeat-report",
    "f": "https://assets.cushmanwakefield.com/-/media/cw/marketbeat-pdfs/2023/q4/apac-and-gc/korea-data-center-2h-2023_kor.pdf?rev=7aba3ed929eb4fef924b8b269befc6bf"
+  },
+  {
+   "t": "데이터센터 산업분석",
+   "p": "한화투자증권",
+   "d": "2023-11-28",
+   "per": null,
+   "u": "https://ssl.pstatic.net/imgstock/upload/research/company/1701133491461.pdf",
+   "f": "https://ssl.pstatic.net/imgstock/upload/research/company/1701133491461.pdf",
+   "seen": "2026-12-24"
   }
  ]
 }
